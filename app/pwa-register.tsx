@@ -11,21 +11,28 @@ export default function PwaRegister() {
   const [isIos,setIsIos]=useState(false);
   useEffect(()=>{
     const nav=navigator as Navigator & {standalone?:boolean;getInstalledRelatedApps?:()=>Promise<unknown[]>};
-    const standalone=window.matchMedia("(display-mode: standalone)").matches || nav.standalone===true;
-    setInstalled(standalone);
+    const displayModes=["standalone","fullscreen","minimal-ui","window-controls-overlay"];
+    const modeQueries=displayModes.map(mode=>window.matchMedia("(display-mode: "+mode+")"));
+    const isStandalone=()=>modeQueries.some(query=>query.matches)||nav.standalone===true;
+    const syncInstallState=()=>{if(isStandalone()){setInstalled(true);try{localStorage.setItem("myteck-docs-installed","1");}catch{}}};
+    syncInstallState();
     setIsIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
-    if(!standalone&&nav.getInstalledRelatedApps){
-      void nav.getInstalledRelatedApps().then(apps=>{if(apps.length)setInstalled(true);}).catch(()=>{}).finally(()=>setInstallStateReady(true));
+    const savedInstallFlag=(()=>{try{return localStorage.getItem("myteck-docs-installed")==="1";}catch{return false;}})();
+    if(savedInstallFlag)setInstalled(true);
+    if(!isStandalone()&&nav.getInstalledRelatedApps){
+      void nav.getInstalledRelatedApps().then(apps=>{if(apps.length){setInstalled(true);try{localStorage.setItem("myteck-docs-installed","1");}catch{}}}).catch(()=>{}).finally(()=>setInstallStateReady(true));
     }else{
       setInstallStateReady(true);
     }
+    const onDisplayModeChange=()=>syncInstallState();
+    modeQueries.forEach(query=>query.addEventListener?.("change",onDisplayModeChange));
     const onInstall=(event:Event)=>{event.preventDefault();setInstallEvent(event as InstallPromptEvent);};
-    const onInstalled=()=>{setInstalled(true);setInstallEvent(null);setShowGuide(false);};
+    const onInstalled=()=>{setInstalled(true);try{localStorage.setItem("myteck-docs-installed","1");}catch{}setInstallEvent(null);setShowGuide(false);};
     const onOnline=()=>setOffline(false);const onOffline=()=>setOffline(true);
     window.addEventListener("beforeinstallprompt",onInstall);window.addEventListener("appinstalled",onInstalled);
     window.addEventListener("online",onOnline);window.addEventListener("offline",onOffline);setOffline(!navigator.onLine);
     if("serviceWorker" in navigator){const register=()=>navigator.serviceWorker.register("/sw.js").catch(error=>console.error("PWA service worker:",error));if(document.readyState==="complete")void register();else window.addEventListener("load",register,{once:true});}
-    return()=>{window.removeEventListener("beforeinstallprompt",onInstall);window.removeEventListener("appinstalled",onInstalled);window.removeEventListener("online",onOnline);window.removeEventListener("offline",onOffline);};
+    return()=>{window.removeEventListener("beforeinstallprompt",onInstall);window.removeEventListener("appinstalled",onInstalled);window.removeEventListener("online",onOnline);window.removeEventListener("offline",onOffline);modeQueries.forEach(query=>query.removeEventListener?.("change",onDisplayModeChange));};
   },[]);
   async function install(){if(installEvent){await installEvent.prompt();const choice=await installEvent.userChoice;if(choice.outcome==="accepted"){setInstallEvent(null);setInstalled(true);}return;}setShowGuide(true);}
   return <>
