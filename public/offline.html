@@ -1,1 +1,68 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08152f"><title>Hors connexion — Myteck Docs</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f6f8fc;color:#17233b;font:15px system-ui,sans-serif}.card{max-width:440px;padding:34px;background:#fff;border:1px solid #e7ebf2;border-radius:20px;text-align:center;box-shadow:0 18px 55px #13294b12}.mark{width:54px;height:54px;margin:0 auto 20px;display:grid;place-items:center;border-radius:16px;background:#08152f;color:#67d8ff;font-weight:900;font-size:25px}.muted{color:#78849a;line-height:1.7}a{display:inline-block;margin-top:16px;padding:12px 18px;border-radius:10px;background:#2868f4;color:white;text-decoration:none;font-weight:700}</style></head><body><main class="card"><div class="mark">M</div><h1>Vous êtes hors connexion</h1><p class="muted">Myteck Docs n’arrive pas à joindre Internet. Les pages déjà consultées peuvent rester accessibles. Reconnectez-vous pour synchroniser vos documents et utiliser les services en ligne.</p><a href="/">Réessayer</a></main></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08152f"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Hors connexion — Myteck Docs</title>
+<style>
+:root{color-scheme:light;--navy:#08152f;--navy2:#10264d;--blue:#3978ff;--cyan:#67d8ff;--ink:#17233b;--muted:#78849a;--line:#e7ebf2;--paper:#f4f7fc}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:radial-gradient(circle at 50% -15%,#e2edff 0,transparent 48%),var(--paper)}
+body{min-height:100svh;padding:clamp(16px,4vw,36px);display:grid;place-items:center}
+.wrap{width:min(100%,590px);margin:auto}.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--navy);font-weight:850;letter-spacing:-.5px}.mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--cyan),var(--blue));color:#07152e;font-weight:950;box-shadow:0 8px 22px #3978ff35}.brand span{color:#3978ff}
+.status{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #f0d9a7;border-radius:999px;background:#fff9eb;color:#94651a;font-size:11px;font-weight:800;letter-spacing:.35px}.dot{width:7px;height:7px;border-radius:50%;background:#e4a33a;box-shadow:0 0 0 4px #e4a33a22}
+.card{overflow:hidden;background:#fff;border:1px solid #e7ebf2;border-radius:24px;box-shadow:0 24px 70px #13294b12}
+.hero{padding:25px 26px 18px;background:linear-gradient(135deg,#08152f,#10264d);color:white;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:220px;height:220px;border:1px solid #ffffff15;border-radius:50%;right:-80px;top:-115px;box-shadow:0 0 0 35px #ffffff08,0 0 0 70px #ffffff05;pointer-events:none}
+.eyebrow{font-size:10px;letter-spacing:1.7px;text-transform:uppercase;color:#83dfff;font-weight:850}.hero h1{font-size:clamp(23px,5vw,30px);letter-spacing:-1px;margin:9px 0 7px}.hero p{margin:0;color:#c3d0e6;font-size:13px;line-height:1.65;max-width:440px}
+.game{padding:20px 22px 22px}.game-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}.game-title{font-size:14px;font-weight:850;color:var(--navy)}.scoreline{display:flex;gap:8px}.score{padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:#f8faff;font-size:11px;color:var(--muted)}.score strong{color:var(--navy);margin-left:4px}
+.board-wrap{background:linear-gradient(145deg,#0a1833,#132d55);border-radius:17px;padding:10px;box-shadow:inset 0 1px #ffffff18}.board{display:block;width:100%;height:auto;aspect-ratio:1.55/1;border-radius:10px;touch-action:none}
+.hint{margin:12px 0 14px;color:var(--muted);font-size:11px;line-height:1.6;text-align:center}
+.controls{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}.btn{min-height:44px;border:1px solid var(--line);border-radius:11px;padding:0 16px;background:#fff;color:var(--ink);font-weight:800;font-size:12px}.btn.primary{border:0;background:linear-gradient(110deg,#2868f4,#4b8dff);color:white;box-shadow:0 8px 18px #3978ff30}.pad{display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,38px);gap:5px;margin:13px auto 0;width:max-content}.pad button{border:1px solid #e4eaf4;background:#f7f9fd;border-radius:9px;color:#29466f;font-size:16px;font-weight:900;touch-action:manipulation}.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+.foot{padding:13px 22px 17px;border-top:1px solid #f0f2f6;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#9aa5b6;font-size:10px}.foot a{color:#3978ff;text-decoration:none;font-weight:800}
+@media(min-width:560px){.pad{display:none}}@media(max-width:420px){.hero{padding:22px 19px 16px}.game{padding:17px 15px}.foot{padding-inline:15px}.status{font-size:10px;padding:7px 9px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+ <div class="topline"><div class="brand"><div class="mark">M</div><div>myteck<span>docs</span></div></div><div class="status"><i class="dot"></i> MODE HORS LIGNE</div></div>
+ <section class="card">
+  <header class="hero"><div class="eyebrow">Connexion indisponible</div><h1>Vous n’êtes pas connecté à Internet.</h1><p>Pas d’inquiétude. Profitez de cette pause pour une petite partie de Snake. Dès que votre connexion revient, Myteck Docs se rouvre automatiquement.</p></header>
+  <section class="game">
+   <div class="game-head"><div class="game-title">Une petite pause ? · Snake</div><div class="scoreline"><div class="score">Score<strong id="score">0</strong></div><div class="score">Record<strong id="best">0</strong></div></div></div>
+   <div class="board-wrap"><canvas class="board" id="board" width="620" height="400" aria-label="Jeu Snake"></canvas></div>
+   <p class="hint" id="hint">Utilisez les flèches du clavier ou les commandes tactiles. Mangez les points lumineux sans toucher les bords ni votre queue.</p>
+   <div class="controls"><button class="btn primary" id="start">Jouer</button><button class="btn" id="pause">Pause</button><button class="btn" id="restart">Recommencer</button></div>
+   <div class="pad" aria-label="Commandes tactiles"><button class="up" data-dir="up" aria-label="Haut">↑</button><button class="left" data-dir="left" aria-label="Gauche">←</button><button class="down" data-dir="down" aria-label="Bas">↓</button><button class="right" data-dir="right" aria-label="Droite">→</button></div>
+  </section>
+  <footer class="foot"><span>Myteck Docs · Votre espace, même hors ligne.</span><a href="/" id="retry">Réessayer la connexion ↗</a></footer>
+ </section>
+</main>
+<script>
+(()=> {
+ const canvas=document.getElementById("board"),ctx=canvas.getContext("2d"),scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),hint=document.getElementById("hint");
+ const cols=31,rows=20,cell=20;let snake,food,dir,nextDir,score,timer=null,running=false,over=false;
+ let best=0;try{best=Number(localStorage.getItem("myteck-snake-best")||0)}catch{}bestEl.textContent=best;
+ function reset(){snake=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];dir={x:1,y:0};nextDir={x:1,y:0};score=0;over=false;running=false;scoreEl.textContent="0";placeFood();draw();hint.textContent="Utilisez les flèches du clavier ou les commandes tactiles. Mangez les points lumineux sans toucher les bords ni votre queue.";clearInterval(timer);timer=null;document.getElementById("start").textContent="Jouer";}
+ function placeFood(){do{food={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}}while(snake.some(p=>p.x===food.x&&p.y===food.y))}
+ function rounded(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+ function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle="#0b1b38";ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle="#ffffff09";ctx.lineWidth=1;for(let x=0;x<=cols;x++){ctx.beginPath();ctx.moveTo(x*cell,0);ctx.lineTo(x*cell,rows*cell);ctx.stroke()}for(let y=0;y<=rows;y++){ctx.beginPath();ctx.moveTo(0,y*cell);ctx.lineTo(cols*cell,y*cell);ctx.stroke()}
+  ctx.shadowColor="#67d8ff";ctx.shadowBlur=18;ctx.fillStyle="#67d8ff";ctx.beginPath();ctx.arc(food.x*cell+10,food.y*cell+10,6,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  snake.forEach((p,i)=>{ctx.fillStyle=i===0?"#8ce5ff":"#3978ff";rounded(p.x*cell+2,p.y*cell+2,16,16,i===0?6:5)});
+  if(!running){ctx.fillStyle="#07152ebd";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="700 25px system-ui";ctx.fillText(over?"Partie terminée":"Prêt à jouer ?",canvas.width/2,canvas.height/2-4);ctx.fillStyle="#b9c9e4";ctx.font="13px system-ui";ctx.fillText(over?"Appuyez sur Recommencer":"Appuyez sur Jouer",canvas.width/2,canvas.height/2+23);}
+ }
+ function end(){running=false;over=true;clearInterval(timer);timer=null;hint.textContent="Bien joué ! Votre score : "+score+". Recommencez pour tenter de battre votre record.";document.getElementById("start").textContent="Rejouer";draw()}
+ function tick(){dir=nextDir;const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};const eating=head.x===food.x&&head.y===food.y;const body=eating?snake:snake.slice(0,-1);if(head.x<0||head.y<0||head.x>=cols||head.y>=rows||body.some(p=>p.x===head.x&&p.y===head.y)){end();return}snake.unshift(head);if(eating){score+=10;scoreEl.textContent=score;if(score>best){best=score;bestEl.textContent=best;try{localStorage.setItem("myteck-snake-best",String(best))}catch{}}placeFood()}else snake.pop();draw()}
+ function start(){if(running)return;if(over)reset();running=true;document.getElementById("start").textContent="En cours";hint.textContent="À vous de jouer !";timer=setInterval(tick,125);draw()}
+ function pause(){if(!running)return;running=false;clearInterval(timer);timer=null;document.getElementById("start").textContent="Reprendre";hint.textContent="Partie en pause.";draw()}
+ function turn(d){const map={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};const n=map[d];if(!n||n.x===-dir.x&&n.y===-dir.y)return;nextDir=n;if(!running&&!over)start()}
+ document.getElementById("start").addEventListener("click",start);document.getElementById("pause").addEventListener("click",pause);document.getElementById("restart").addEventListener("click",reset);
+ document.querySelectorAll("[data-dir]").forEach(b=>b.addEventListener("click",()=>turn(b.dataset.dir)));
+ window.addEventListener("keydown",e=>{const keys={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right"};if(keys[e.key]){e.preventDefault();turn(keys[e.key])}if(e.key===" "){e.preventDefault();running?pause():start()}});
+ let sx=0,sy=0;canvas.addEventListener("touchstart",e=>{sx=e.changedTouches[0].clientX;sy=e.changedTouches[0].clientY},{passive:true});canvas.addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;turn(Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up"))},{passive:true});
+ reset();
+ window.addEventListener("online",()=>{hint.textContent="Connexion rétablie. Retour à Myteck Docs…";location.replace("/")});
+ document.getElementById("retry").addEventListener("click",e=>{e.preventDefault();if(navigator.onLine)location.replace("/");else{hint.textContent="Toujours hors ligne. Vous pouvez continuer à jouer.";reset()}});
+})();
+</script>
+</body></html>
