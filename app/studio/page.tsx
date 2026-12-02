@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw } from "lucide-react";
+import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw, ScanText } from "lucide-react";
+declare global { interface Window { pdfjsLib?: any; Tesseract?: any; } }
 
 type Tab = "translate" | "cv" | "image";
 const LANGS = [{v:"fr",n:"Français"},{v:"en",n:"Anglais"},{v:"es",n:"Espagnol"},{v:"de",n:"Allemand"},{v:"pt",n:"Portugais"},{v:"zh",n:"Chinois"}];
@@ -15,6 +16,10 @@ export default function StudioPage() {
   const [translated,setTranslated] = useState("");
   const [translating,setTranslating] = useState(false);
   const [message,setMessage] = useState("");
+  const [pdfBusy,setPdfBusy] = useState(false);
+  const [pdfProgress,setPdfProgress] = useState("");
+  const [translationPdfName,setTranslationPdfName] = useState("");
+  const [cvPdfName,setCvPdfName] = useState("");
   const [name,setName] = useState("");
   const [role,setRole] = useState("");
   const [email,setEmail] = useState("");
@@ -30,26 +35,105 @@ export default function StudioPage() {
   const [saturation,setSaturation] = useState(100);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const translatePdfRef = useRef<HTMLInputElement>(null);
+  const cvPdfRef = useRef<HTMLInputElement>(null);
 
+  async function translateContent(content:string) {
+    if (!content.trim()) throw new Error("Le document ne contient aucun texte exploitable.");
+    if(source===target)return content;
+    const chunks=content.match(/[\s\S]{1,4200}/g)??[];
+    const outputs:string[]=[];
+    for(let i=0;i<chunks.length;i++){
+      setPdfProgress("Traduction du segment "+(i+1)+" sur "+chunks.length+"…");
+      const url="https://api.mymemory.translated.net/get?q="+encodeURIComponent(chunks[i])+"&langpair="+source+"|"+target;
+      const response=await fetch(url);
+      if(!response.ok)throw new Error("Le service de traduction a interrompu le traitement au segment "+(i+1)+". Réessayez plus tard.");
+      const data=await response.json();
+      if(data.responseStatus!==200)throw new Error(data.responseDetails||"Traduction indisponible au segment "+(i+1)+".");
+      outputs.push(data.responseData.translatedText);
+      if(i<chunks.length-1)await new Promise(resolve=>setTimeout(resolve,180));
+    }
+    return outputs.join("\n");
+  }
   async function translateText() {
-    if (!input.trim()) { setMessage("Ajoutez d’abord un texte à traduire."); return; }
-    if (source === target) { setTranslated(input); return; }
-    setTranslating(true); setMessage("");
-    try {
-      const chunks = input.match(/[\s\S]{1,4500}/g) ?? [];
-      const outputs: string[] = [];
-      for (const chunk of chunks) {
-        const url = "https://api.mymemory.translated.net/get?q="+encodeURIComponent(chunk)+"&langpair="+source+"|"+target;
-        const response = await fetch(url);
-        if (!response.ok) throw new Error("Le service de traduction est temporairement indisponible.");
-        const data = await response.json();
-        if (data.responseStatus !== 200) throw new Error(data.responseDetails || "Traduction indisponible.");
-        outputs.push(data.responseData.translatedText);
+    if(!input.trim()){setMessage("Ajoutez d’abord un texte à traduire.");return;}
+    setTranslating(true);setMessage("");
+    try{const result=await translateContent(input);setTranslated(result);setMessage(source===target?"Les langues sont identiques : le texte original est conservé.":"Traduction terminée. Relisez le résultat avant toute utilisation officielle.");}
+    catch(e){setMessage(e instanceof Error?e.message:"Impossible de traduire ce texte.");}
+    finally{setTranslating(false);setPdfProgress("");}
+  }
+  function loadScript(src:string):Promise<void>{
+    return new Promise((resolve,reject)=>{
+      const existing=document.querySelector('script[data-myteck-src="'+src+'"]') as HTMLScriptElement|null;
+      if(existing){if((existing as any).dataset.loaded==="1")resolve();else{existing.addEventListener("load",()=>resolve(),{once:true});existing.addEventListener("error",()=>reject(new Error("Impossible de charger le module PDF.")),{once:true});}return;}
+      const script=document.createElement("script");script.src=src;script.async=true;script.dataset.myteckSrc=src;
+      script.onload=()=>{(script as any).dataset.loaded="1";resolve();};script.onerror=()=>reject(new Error("Impossible de charger le module PDF."));document.head.appendChild(script);
+    });
+  }
+  async function extractPdf(file:File,onProgress:(value:string)=>void):Promise<string>{
+    if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf"))throw new Error("Veuillez sélectionner un fichier PDF.");
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+    const pdfjs=window.pdfjsLib;if(!pdfjs)throw new Error("Le lecteur PDF n’a pas pu démarrer.");
+    pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+    const pages:string[]=[];let ocrWorker:any=null;let ocrLoaded=false;
+    try{
+      for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+        onProgress("Lecture de la page "+pageNo+" sur "+pdf.numPages+"…");
+        const page=await pdf.getPage(pageNo);
+        const textContent=await page.getTextContent();
+        const text=textContent.items.map((item:any)=>item.str||"").join(" ").replace(/\s+/g," ").trim();
+        if(text.length>20){pages.push("[Page "+pageNo+"]\n"+text);continue;}
+        if(!ocrLoaded){
+          onProgress("Préparation de la reconnaissance OCR…");
+          await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+          if(!window.Tesseract)throw new Error("Le module OCR n’a pas pu démarrer.");
+          ocrWorker=await window.Tesseract.createWorker("fra+eng");ocrLoaded=true;
+        }
+        const viewport=page.getViewport({scale:1.6});const canvas=document.createElement("canvas");
+        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        const context=canvas.getContext("2d");if(!context)throw new Error("Impossible de préparer une page pour l’OCR.");
+        await page.render({canvasContext:context,viewport}).promise;
+        const result=await ocrWorker.recognize(canvas);
+        pages.push("[Page "+pageNo+"]\n"+(result.data.text||""));
+        canvas.width=0;canvas.height=0;
       }
-      setTranslated(outputs.join("\n"));
-      setMessage("Traduction terminée. Relisez le résultat avant toute utilisation officielle.");
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Impossible de traduire ce texte."); }
-    finally { setTranslating(false); }
+    }finally{if(ocrWorker)await ocrWorker.terminate();}
+    return pages.join("\n\n");
+  }
+  async function handleTranslationPdf(file?:File){
+    if(!file)return;setPdfBusy(true);setTranslating(true);setMessage("");setTranslationPdfName(file.name);
+    try{const extracted=await extractPdf(file,setPdfProgress);if(!extracted.trim())throw new Error("Aucun texte n’a pu être extrait de ce PDF.");setInput(extracted);setPdfProgress("Traduction du document complet…");const result=await translateContent(extracted);setTranslated(result);setMessage("Document PDF traité : "+file.name+". "+(extracted.match(/\[Page \d+\]/g)||[]).length+" pages détectées. Vérifiez le résultat avant utilisation.");}
+    catch(e){setMessage(e instanceof Error?e.message:"Le traitement du PDF a échoué.");}
+    finally{setPdfBusy(false);setTranslating(false);setPdfProgress("");}
+  }
+  function sectionFromText(text:string,labels:string[]):string{
+    const lines=text.split(/\r?\n/);let active=false;const out:string[]=[];
+    for(const line of lines){const clean=line.trim();if(!clean)continue;const heading=labels.some(label=>new RegExp("^\\s*"+label+"\\s*:?\\s*$","i").test(clean));
+      if(heading){active=true;continue;}
+      const anyHeading=/^(profil|résumé|objectif|compétences|skills|expérience|experience|formation|education|éducation|langues|certifications|centres d’intérêt|contact)\s*:?$/i.test(clean);
+      if(active&&anyHeading)break;if(active)out.push(clean);
+    }return out.join("\n");
+  }
+  async function handleCvPdf(file?:File){
+    if(!file)return;setPdfBusy(true);setMessage("");setCvPdfName(file.name);
+    try{
+      const text=await extractPdf(file,setPdfProgress);const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+      const emailMatch=text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+      const phoneMatch=text.match(/(?:\+?\d[\d\s().-]{7,}\d)/);
+      const first=lines.find(x=>x.length>3&&!/^\[Page \d+\]$/.test(x)&&!/@/.test(x)&&!/^https?:/i.test(x));
+      if(first)setName(first.replace(/^(nom|name)\s*:?\s*/i,"").slice(0,100));
+      if(emailMatch)setEmail(emailMatch[0]);if(phoneMatch)setPhone(phoneMatch[0].trim());
+      const profile=sectionFromText(text,["profil professionnel","profil","résumé","objectif professionnel","professional summary"]);
+      const skill=sectionFromText(text,["compétences","compétences techniques","skills","expertise"]);
+      const exp=sectionFromText(text,["expériences professionnelles","expérience professionnelle","expériences","experience","professional experience"]);
+      const edu=sectionFromText(text,["formation","formations","éducation","education","diplômes"]);
+      setSummary(profile||text.slice(0,650));if(skill)setSkills(skill);if(exp)setExperience(exp);if(edu)setEducation(edu);
+      const roleLine=lines.find(x=>/développeur|ingénieur|assistant|manager|technicien|comptable|enseignant|designer|analyste|étudiant/i.test(x));
+      if(roleLine&&roleLine!==first)setRole(roleLine.slice(0,100));
+      setMessage("Informations extraites de "+file.name+". Vérifiez et corrigez chaque champ : l’extraction automatique peut se tromper.");
+    }catch(e){setMessage(e instanceof Error?e.message:"Impossible de lire ce CV PDF.");}
+    finally{setPdfBusy(false);setPdfProgress("");}
   }
 
   function downloadText() {
@@ -94,12 +178,18 @@ export default function StudioPage() {
       {tab==="translate" && <section className="studio-card">
         <div className="studio-card-title"><div><h2>Traduction multilingue</h2><p>Traduction de texte via un service communautaire gratuit, sans clé API.</p></div><Languages size={22}/></div>
         <div className="language-row"><label>Langue source<select value={source} onChange={e=>setSource(e.target.value)}>{LANGS.map(l=><option key={l.v} value={l.v}>{l.n}</option>)}</select></label><label>Langue cible<select value={target} onChange={e=>setTarget(e.target.value)}>{LANGS.map(l=><option key={l.v} value={l.v}>{l.n}</option>)}</select></label></div>
+        <input ref={translatePdfRef} type="file" accept="application/pdf,.pdf" hidden onChange={e=>void handleTranslationPdf(e.target.files?.[0])}/>
+        <div className="pdf-import-row"><button className="studio-upload" onClick={()=>translatePdfRef.current?.click()} disabled={pdfBusy}><Upload size={17}/> Importer un PDF à traduire</button>{translationPdfName&&<span className="pdf-file-name">{translationPdfName}</span>}</div>
+        {pdfBusy&&<p className="pdf-progress" role="status"><LoaderCircle className="spin" size={15}/> {pdfProgress||"Traitement du PDF…"}</p>}
         <div className="studio-columns"><label>Texte original<textarea value={input} onChange={e=>setInput(e.target.value)} placeholder="Collez ici le texte à traduire…" rows={12}/></label><label>Résultat traduit<textarea value={translated} onChange={e=>setTranslated(e.target.value)} placeholder="La traduction apparaîtra ici…" rows={12}/></label></div>
-        <div className="studio-actions"><button className="studio-primary" onClick={()=>void translateText()} disabled={translating}>{translating?<LoaderCircle className="spin" size={16}/>:<WandSparkles size={16}/>} {translating?"Traduction…":"Traduire gratuitement"}</button><button className="studio-secondary" onClick={downloadText} disabled={!translated}><Download size={16}/> Télécharger le texte</button></div>
-        <p className="studio-hint">Limite pratique : 4 500 caractères par segment. Ce service n’est pas une IA générative et la qualité dépend du moteur tiers. Ne transmettez pas de données confidentielles.</p>
+        <div className="studio-actions"><button className="studio-primary" onClick={()=>void translateText()} disabled={translating||pdfBusy}>{translating?<LoaderCircle className="spin" size={16}/>:<WandSparkles size={16}/>} {translating?"Traduction…":"Traduire gratuitement"}</button><button className="studio-secondary" onClick={downloadText} disabled={!translated}><Download size={16}/> Télécharger le texte</button></div>
+        <p className="studio-hint">Les PDF sont lus page par page. Les pages scannées sont traitées par OCR dans le navigateur. Le service de traduction tiers peut toutefois appliquer ses propres quotas ou interrompre les très longs documents ; le résultat peut nécessiter une reprise et une relecture. Ne transmettez pas de données confidentielles.</p>
       </section>}
       {tab==="cv" && <section className="studio-card">
         <div className="studio-card-title"><div><h2>Créer un CV professionnel</h2><p>Renseignez vos informations pour produire un CV structuré et prêt à imprimer en PDF.</p></div><FileText size={22}/></div>
+        <input ref={cvPdfRef} type="file" accept="application/pdf,.pdf" hidden onChange={e=>void handleCvPdf(e.target.files?.[0])}/>
+        <div className="pdf-import-row"><button className="studio-upload" onClick={()=>cvPdfRef.current?.click()} disabled={pdfBusy}><ScanText size={17}/> Importer un CV PDF et extraire les informations</button>{cvPdfName&&<span className="pdf-file-name">{cvPdfName}</span>}</div>
+        {pdfBusy&&<p className="pdf-progress" role="status"><LoaderCircle className="spin" size={15}/> {pdfProgress||"Analyse du CV…"}</p>}
         <div className="cv-fields">
           <label>Nom complet<input value={name} onChange={e=>setName(e.target.value)} placeholder="Nom et prénom"/></label><label>Poste recherché<input value={role} onChange={e=>setRole(e.target.value)} placeholder="Ex. Développeur web junior"/></label>
           <label>E-mail<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="nom@exemple.com"/></label><label>Téléphone<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+237 …"/></label>
@@ -111,7 +201,7 @@ export default function StudioPage() {
         </div>
         <section className="cv-preview"><h2>{name || "Nom Prénom"}</h2><strong>{role || "Intitulé du poste recherché"}</strong><p>{email} · {phone} · {city}</p><h3>Profil professionnel</h3><p>{summary || "Votre résumé professionnel apparaîtra ici."}</p><h3>Compétences</h3><p className="cv-preline">{skills || "Vos compétences apparaîtront ici."}</p><h3>Expériences professionnelles</h3><p className="cv-preline">{experience || "Vos expériences apparaîtront ici."}</p><h3>Formation</h3><p className="cv-preline">{education || "Votre formation apparaîtra ici."}</p></section>
         <div className="studio-actions"><button className="studio-primary" onClick={downloadCv}><Download size={16}/> Télécharger le CV (HTML)</button><button className="studio-secondary" onClick={()=>window.print()}><Printer size={16}/> Imprimer / enregistrer en PDF</button></div>
-        <p className="studio-hint">Le générateur met en page les informations fournies. La rédaction automatique par IA et l’adaptation à une offre d’emploi nécessitent encore un moteur IA connecté.</p>
+        <p className="studio-hint">Importez un PDF existant : les coordonnées et les rubriques reconnues sont préremplies, puis vérifiez les informations avant de générer le CV. Les PDF scannés sont lus par OCR ; la qualité dépend de la netteté du document.</p>
       </section>}
       {tab==="image" && <section className="studio-card">
         <div className="studio-card-title"><div><h2>Retouche d’image</h2><p>Importez une image et ajustez sa luminosité, son contraste et sa saturation directement dans votre navigateur.</p></div><ImageIcon size={22}/></div>
