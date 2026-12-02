@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Myteck Docs",
-    short_name: "Myteck Docs",
+    short_name: "Myteck",
     description: "Créez, organisez, traduisez et améliorez vos documents.",
     start_url: "/",
     display: "standalone",
