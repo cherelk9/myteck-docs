@@ -57,3 +57,24 @@
 .pdf-file-name{font-size:11px;color:#718099;overflow-wrap:anywhere}
 .pdf-progress{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#f1f6ff;border-radius:9px;color:#315b9f;font-size:12px;margin:10px 0}
 .studio-upload:disabled{opacity:.55;cursor:wait}
+
+
+/* Panneau de notifications rendu hors de l'en-tête pour un vrai centrage viewport */
+.notification-panel{
+ position:fixed!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;width:min(440px,calc(100vw - 28px))!important;
+ max-height:min(78dvh,700px)!important;display:flex!important;flex-direction:column!important;
+ overflow:hidden!important;z-index:2147483000!important;margin:0!important;padding:13px!important;
+ background:#fff;border:1px solid #e4eaf2;border-radius:15px;box-shadow:0 24px 80px #07152e40;
+}
+.notification-panel .panel-head{flex:0 0 auto;position:relative;background:#fff}
+.notification-panel .notification-actions{flex:0 0 auto;position:relative;background:#fff;padding:5px 0 2px}
+.notification-panel .notification-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;flex:1 1 auto}
+.notification-panel .notification-panel-footer{flex:0 0 auto;padding-top:9px;margin-top:5px;border-top:1px solid #edf0f5;background:#fff}
+.notification-panel-footer button{width:100%;min-height:42px;border:0;border-radius:10px;background:#edf4ff;color:#2868f4;font-size:12px;font-weight:700}
+.notification-delete-all{color:#c34242!important}
+.notification-panel .notification-row{min-height:58px}
+.notification-panel .notification-delete{min-width:40px;min-height:40px;flex-basis:40px}
+@media(max-width:680px){
+ .notification-panel{width:calc(100vw - 24px)!important;max-height:calc(100dvh - 112px)!important;top:50%!important}
+}
