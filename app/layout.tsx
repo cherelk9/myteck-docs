@@ -3,11 +3,13 @@ import "./globals.css";
 import PwaRegister from "./pwa-register";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://myteck-docs.vercel.app"),
   title: "Myteck Docs — Vos documents, intelligemment",
   description: "Myteck Docs : création de documents, traduction multilingue, CV professionnels et outils de retouche d’image. Une plateforme documentaire pensée au Cameroun et à l’international.",
   keywords: ["Myteck Docs", "documents en ligne", "traduction", "CV professionnel", "PDF", "Cameroun", "Yaoundé", "outils documentaires"],
   manifest: "/manifest.webmanifest",
-  openGraph: { title: "Myteck Docs — Vos documents, intelligemment", description: "Créez et organisez vos documents avec Myteck Docs.", type: "website", locale: "fr_FR" },
+  robots: { index: false, follow: true },
+  openGraph: { title: "Myteck Docs — Vos documents, intelligemment", description: "Créez et organisez vos documents avec Myteck Docs.", type: "website", locale: "fr_FR", siteName: "Myteck Docs" },
   applicationName: "Myteck Docs",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Myteck Docs" }
 };
