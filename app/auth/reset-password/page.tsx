@@ -1,10 +1,9 @@
 "use client";
 import {useEffect,useState} from "react";
-import {useRouter} from "next/navigation";
 import {getSupabase} from "@/lib/supabase";
 import {LoaderCircle,LockKeyhole,ArrowRight,AlertCircle} from "lucide-react";
 export default function ResetPasswordPage(){
- const supabase=getSupabase(),router=useRouter();
+ const supabase=getSupabase();
  const [ready,setReady]=useState(false),[checking,setChecking]=useState(true);
  const [password,setPassword]=useState(""),[confirm,setConfirm]=useState("");
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
