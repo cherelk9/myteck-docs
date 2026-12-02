@@ -82,7 +82,7 @@ export default function StudioPage() {
         onProgress("Lecture de la page "+pageNo+" sur "+pdf.numPages+"…");
         const page=await pdf.getPage(pageNo);
         const textContent=await page.getTextContent();
-        const text=textContent.items.map((item:any)=>item.str||"").join(" ").replace(/\s+/g," ").trim();
+        const text=textContent.items.map((item:any)=>(item.str||"")+(item.hasEOL?"\n":" ")).join("").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim();
         if(text.length>20){pages.push("[Page "+pageNo+"]\n"+text);continue;}
         if(!ocrLoaded){
           onProgress("Préparation de la reconnaissance OCR…");
