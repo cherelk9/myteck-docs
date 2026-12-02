@@ -109,6 +109,7 @@ export default function StudioPage() {
           <label className="wide">Expériences<textarea rows={4} value={experience} onChange={e=>setExperience(e.target.value)} placeholder="Poste, entreprise, dates et réalisations…"/></label>
           <label className="wide">Formation<textarea rows={3} value={education} onChange={e=>setEducation(e.target.value)} placeholder="Diplômes, établissements et années…"/></label>
         </div>
+        <section className="cv-preview"><h2>{name || "Nom Prénom"}</h2><strong>{role || "Intitulé du poste recherché"}</strong><p>{email} · {phone} · {city}</p><h3>Profil professionnel</h3><p>{summary || "Votre résumé professionnel apparaîtra ici."}</p><h3>Compétences</h3><p className="cv-preline">{skills || "Vos compétences apparaîtront ici."}</p><h3>Expériences professionnelles</h3><p className="cv-preline">{experience || "Vos expériences apparaîtront ici."}</p><h3>Formation</h3><p className="cv-preline">{education || "Votre formation apparaîtra ici."}</p></section>
         <div className="studio-actions"><button className="studio-primary" onClick={downloadCv}><Download size={16}/> Télécharger le CV (HTML)</button><button className="studio-secondary" onClick={()=>window.print()}><Printer size={16}/> Imprimer / enregistrer en PDF</button></div>
         <p className="studio-hint">Le générateur met en page les informations fournies. La rédaction automatique par IA et l’adaptation à une offre d’emploi nécessitent encore un moteur IA connecté.</p>
       </section>}
