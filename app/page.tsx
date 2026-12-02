@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {getSupabase} from "@/lib/supabase";
 import {Files,FolderOpen,LayoutTemplate,FileType2,ShieldCheck,LogOut,Bell,Plus,FileText,FileSpreadsheet,FileImage,Search,Trash2,X,CheckCheck,ArrowUpRight,LoaderCircle,Sparkles,Clock3} from "lucide-react";
 type User={id:string;email?:string};
@@ -12,6 +12,26 @@ export default function Home(){
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[name,setName]=useState(""),[signup,setSignup]=useState(false),[forgot,setForgot]=useState(false);
  const [docs,setDocs]=useState<Doc[]>([]),[notifications,setNotifications]=useState<Notice[]>([]),[profileName,setProfileName]=useState(""),[language,setLanguage]=useState("fr");
  const [showNotifications,setShowNotifications]=useState(false),[showProfile,setShowProfile]=useState(false),[selected,setSelected]=useState<string[]>([]),[query,setQuery]=useState(""),[notice,setNotice]=useState("");
+ const audioContextRef=useRef<AudioContext|null>(null);
+ function playNotificationSound(){
+  try{
+   const AudioContextClass=window.AudioContext;
+   if(!audioContextRef.current)audioContextRef.current=new AudioContextClass();
+   const context=audioContextRef.current;
+   if(context.state==="suspended")void context.resume();
+   const now=context.currentTime;
+   [740,988].forEach((frequency,index)=>{
+    const oscillator=context.createOscillator(),gain=context.createGain();
+    const start=now+(index===0?0:0.12),duration=index===0?0.12:0.17;
+    oscillator.type="sine";oscillator.frequency.setValueAtTime(frequency,start);
+    gain.gain.setValueAtTime(0.0001,start);
+    gain.gain.exponentialRampToValueAtTime(0.045,start+0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001,start+duration);
+    oscillator.connect(gain);gain.connect(context.destination);
+    oscillator.start(start);oscillator.stop(start+duration+0.02);
+   });
+  }catch(error){console.debug("Son de notification indisponible",error);}
+ }
  async function refresh(uid:string){
   if(!db)return;
   const [d,n,p]=await Promise.all([
@@ -22,6 +42,27 @@ export default function Home(){
   if(d.data)setDocs(d.data as Doc[]);if(n.data)setNotifications(n.data as Notice[]);
   setProfileName(p.data?.full_name??"");setLanguage(p.data?.preferred_language??"fr");
  }
+ useEffect(()=>{
+  const unlock=()=>{
+   try{
+    if(!audioContextRef.current)audioContextRef.current=new window.AudioContext();
+    if(audioContextRef.current.state==="suspended")void audioContextRef.current.resume();
+   }catch{}
+  };
+  window.addEventListener("pointerdown",unlock);
+  window.addEventListener("touchstart",unlock,{passive:true});
+  window.addEventListener("keydown",unlock);
+  return ()=>{window.removeEventListener("pointerdown",unlock);window.removeEventListener("touchstart",unlock);window.removeEventListener("keydown",unlock);};
+ },[]);
+ useEffect(()=>{
+  if(!db||!user)return;
+  const channel=db.channel("user-notifications-"+user.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"user_id=eq."+user.id},payload=>{
+   const incoming=payload.new as Notice;
+   setNotifications(current=>[incoming,...current.filter(item=>item.id!==incoming.id)].slice(0,30));
+   playNotificationSound();
+  }).subscribe();
+  return ()=>{void db.removeChannel(channel);};
+ },[db,user?.id]);
  useEffect(()=>{
   if(!db){setLoading(false);return;}
   db.auth.getUser().then(({data})=>{const u=data.user?{id:data.user.id,email:data.user.email}:null;setUser(u);if(u)void refresh(u.id);setLoading(false);});
