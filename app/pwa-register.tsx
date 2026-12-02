@@ -28,7 +28,7 @@ export default function PwaRegister() {
     modeQueries.forEach(query=>query.addEventListener?.("change",onDisplayModeChange));
     const onInstall=(event:Event)=>{event.preventDefault();setInstallEvent(event as InstallPromptEvent);};
     const onInstalled=()=>{setInstalled(true);try{localStorage.setItem("myteck-docs-installed","1");}catch{}setInstallEvent(null);setShowGuide(false);};
-    const onOnline=()=>setOffline(false);const onOffline=()=>setOffline(true);
+    const onOnline=()=>{setOffline(false);if(window.location.pathname==="/offline.html")window.location.replace("/");};const onOffline=()=>{setOffline(true);if(window.location.pathname!=="/offline.html")window.location.replace("/offline.html");};
     window.addEventListener("beforeinstallprompt",onInstall);window.addEventListener("appinstalled",onInstalled);
     window.addEventListener("online",onOnline);window.addEventListener("offline",onOffline);setOffline(!navigator.onLine);
     if("serviceWorker" in navigator){const register=()=>navigator.serviceWorker.register("/sw.js").catch(error=>console.error("PWA service worker:",error));if(document.readyState==="complete")void register();else window.addEventListener("load",register,{once:true});}
