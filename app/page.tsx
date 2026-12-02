@@ -128,7 +128,7 @@ export default function Home() {
       <section className="main">
         <header className="topbar"><div className="crumb">Myteck Docs <span style={{color:"#b5bdcb"}}>/</span> <strong>Tableau de bord</strong></div><div className="top-actions"><button className="icon-btn" aria-label="Notifications"><Bell size={17}/></button><div className="avatar">{(user.email ?? "U").slice(0,1).toUpperCase()}</div></div></header>
         <div className="content">
-          <div className="welcome"><div><div className="eyebrow">Votre espace de création</div><h1>Bonjour et bienvenue 👋</h1><p>Tout ce dont vous avez besoin pour créer de meilleurs documents.</p></div><button className="primary" onClick={()=>void createDocument("document")} disabled={busy}><Plus size={17}/> Nouveau document</button></div>
+          <div className="welcome"><div><div className="eyebrow">Votre espace de création</div><h1>Bonjour et bienvenue 👋</h1><p>Tout ce dont vous avez besoin pour créer de meilleurs documents.</p></div><div className="welcome-actions"><a className="studio-shortcut" href="/studio"><Sparkles size={16}/> Studio intelligent</a><button className="primary" onClick={()=>void createDocument("document")} disabled={busy}><Plus size={17}/> Nouveau document</button></div></div>
           {notice && <div className="notice" role="status">{notice}</div>}
           <div className="stats">
             <div className="stat"><div><div className="stat-label">Mes documents</div><div className="stat-value">{docs.length}</div></div><div className="stat-icon"><Files size={20}/></div></div>

@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import PwaRegister from "./pwa-register";
 
 export const metadata: Metadata = {
   title: "Myteck Docs — Vos documents, intelligemment",
-  description: "Créez, organisez et convertissez vos documents avec Myteck Docs.",
+  description: "Myteck Docs : création de documents, traduction multilingue, CV professionnels et outils de retouche d’image. Une plateforme documentaire pensée au Cameroun et à l’international.",
+  keywords: ["Myteck Docs", "documents en ligne", "traduction", "CV professionnel", "PDF", "Cameroun", "Yaoundé", "outils documentaires"],
+  manifest: "/manifest.webmanifest",
+  openGraph: { title: "Myteck Docs — Vos documents, intelligemment", description: "Créez et organisez vos documents avec Myteck Docs.", type: "website", locale: "fr_FR" },
   applicationName: "Myteck Docs",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Myteck Docs" }
 };
@@ -15,5 +19,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fr"><body>{children}</body></html>;
+  return <html lang="fr"><body>{children}<PwaRegister /></body></html>;
 }
