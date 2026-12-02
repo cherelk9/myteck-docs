@@ -7,11 +7,18 @@ export default function PwaRegister() {
   const [offline,setOffline]=useState(false);
   const [showGuide,setShowGuide]=useState(false);
   const [installed,setInstalled]=useState(false);
+  const [installStateReady,setInstallStateReady]=useState(false);
   const [isIos,setIsIos]=useState(false);
   useEffect(()=>{
-    const standalone=window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & {standalone?:boolean}).standalone===true;
+    const nav=navigator as Navigator & {standalone?:boolean;getInstalledRelatedApps?:()=>Promise<unknown[]>};
+    const standalone=window.matchMedia("(display-mode: standalone)").matches || nav.standalone===true;
     setInstalled(standalone);
     setIsIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
+    if(!standalone&&nav.getInstalledRelatedApps){
+      void nav.getInstalledRelatedApps().then(apps=>{if(apps.length)setInstalled(true);}).catch(()=>{}).finally(()=>setInstallStateReady(true));
+    }else{
+      setInstallStateReady(true);
+    }
     const onInstall=(event:Event)=>{event.preventDefault();setInstallEvent(event as InstallPromptEvent);};
     const onInstalled=()=>{setInstalled(true);setInstallEvent(null);setShowGuide(false);};
     const onOnline=()=>setOffline(false);const onOffline=()=>setOffline(true);
@@ -23,7 +30,7 @@ export default function PwaRegister() {
   async function install(){if(installEvent){await installEvent.prompt();const choice=await installEvent.userChoice;if(choice.outcome==="accepted"){setInstallEvent(null);setInstalled(true);}return;}setShowGuide(true);}
   return <>
     {offline&&<div className="pwa-state" role="status">Mode hors connexion · Certaines fonctions nécessitent Internet</div>}
-    {!installed&&<button className="pwa-install" onClick={()=>void install()}><Download size={16}/> Installer Myteck Docs</button>}
-    {showGuide&&!installed&&<div className="pwa-guide-backdrop" role="presentation" onClick={()=>setShowGuide(false)}><section className="pwa-guide" role="dialog" aria-modal="true" aria-labelledby="pwa-guide-title" onClick={e=>e.stopPropagation()}><button className="pwa-guide-close" aria-label="Fermer" onClick={()=>setShowGuide(false)}><X size={18}/></button><div className="pwa-guide-icon"><Download size={22}/></div><h2 id="pwa-guide-title">Installer Myteck Docs</h2>{isIos?<><p>Sur iPhone ou iPad, l’installation se fait depuis Safari :</p><ol><li>Ouvrez Myteck Docs dans <strong>Safari</strong>.</li><li>Appuyez sur <strong>Partager</strong> <Share size={15}/>.</li><li>Faites défiler puis choisissez <strong>Sur l’écran d’accueil</strong>.</li><li>Appuyez sur <strong>Ajouter</strong>.</li></ol><p className="pwa-guide-note">L’icône Myteck Docs sera ensuite disponible sur votre écran d’accueil.</p></>:<><p>Pour installer l’application, ouvrez le menu de votre navigateur et choisissez <strong>Installer l’application</strong> ou <strong>Ajouter à l’écran d’accueil</strong>.</p><p className="pwa-guide-note">Si cette option n’apparaît pas, essayez avec Chrome ou Edge à jour.</p></>}<button className="studio-primary" onClick={()=>setShowGuide(false)}>J’ai compris</button></section></div>}
+    {installStateReady&&!installed&&<button className="pwa-install" onClick={()=>void install()}><Download size={16}/> Installer Myteck Docs</button>}
+    {showGuide&&installStateReady&&!installed&&<div className="pwa-guide-backdrop" role="presentation" onClick={()=>setShowGuide(false)}><section className="pwa-guide" role="dialog" aria-modal="true" aria-labelledby="pwa-guide-title" onClick={e=>e.stopPropagation()}><button className="pwa-guide-close" aria-label="Fermer" onClick={()=>setShowGuide(false)}><X size={18}/></button><div className="pwa-guide-icon"><Download size={22}/></div><h2 id="pwa-guide-title">Installer Myteck Docs</h2>{isIos?<><p>Sur iPhone ou iPad, l’installation se fait depuis Safari :</p><ol><li>Ouvrez Myteck Docs dans <strong>Safari</strong>.</li><li>Appuyez sur <strong>Partager</strong> <Share size={15}/>.</li><li>Faites défiler puis choisissez <strong>Sur l’écran d’accueil</strong>.</li><li>Appuyez sur <strong>Ajouter</strong>.</li></ol><p className="pwa-guide-note">L’icône Myteck Docs sera ensuite disponible sur votre écran d’accueil.</p></>:<><p>Pour installer l’application, ouvrez le menu de votre navigateur et choisissez <strong>Installer l’application</strong> ou <strong>Ajouter à l’écran d’accueil</strong>.</p><p className="pwa-guide-note">Si cette option n’apparaît pas, essayez avec Chrome ou Edge à jour.</p></>}<button className="studio-primary" onClick={()=>setShowGuide(false)}>J’ai compris</button></section></div>}
   </>;
 }
