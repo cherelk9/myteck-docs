@@ -68,11 +68,12 @@ reset role;
 -- Seller C makes a separate sale and cannot see seller B's sale.
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
-select public.record_company_sale(
+select (public.record_company_sale(
   :'company_id',
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
   'seller-c-sale-0001'
-);
+)->>'sale_id') as sale_c_id \\gset
+select set_config('test.sale_c_id', :'sale_c_id', false);
 do $$
 begin
   if (select count(*) from public.company_sales) <> 1 then
@@ -105,19 +106,17 @@ end
 $$;
 reset role;
 
--- Owner sees all company sales and seller B cannot cancel seller C's sale.
+-- Seller B cannot cancel seller C's sale; the owner can still see both.
 set role authenticated;
-select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 do $$
 declare v_msg text;
 begin
-  if (select count(*) from public.company_sales) <> 2 then
-    raise exception 'Owner cannot see all company sales';
+  if (select count(*) from public.company_sales) <> 1 then
+    raise exception 'Seller isolation failed after another seller sale';
   end if;
   begin
-    perform public.cancel_company_sale(
-      (select id from public.company_sales where seller_id='33333333-3333-4333-8333-333333333333')
-    );
+    perform public.cancel_company_sale(current_setting('test.sale_c_id')::uuid);
     raise exception 'TEST_EXPECTED_PERMISSION_FAILURE_NOT_RAISED';
   exception when others then
     get stacked diagnostics v_msg = message_text;
@@ -125,6 +124,17 @@ begin
       raise exception 'Unexpected seller cancellation test result: %',v_msg;
     end if;
   end;
+end
+$$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $$
+begin
+  if (select count(*) from public.company_sales) <> 2 then
+    raise exception 'Owner cannot see all company sales';
+  end if;
 end
 $$;
 reset role;
