@@ -97,7 +97,7 @@ export default function PwaRegister() {
   return <>
     {offline && <div className="pwa-state" role="status">Mode hors connexion · Certaines fonctions nécessitent Internet</div>}
     {installStateReady && !installed && <button className="pwa-install" onClick={() => void install()}><Download size={16}/> Installer Myteck Docs</button>}
-    {installMessage && !installed && <div className="pwa-install-message" role="status">{installMessage}</div>}
+    {installMessage && <div className="pwa-install-message" role="status">{installMessage}</div>}
     {showGuide && installStateReady && !installed && <div className="pwa-guide-backdrop" role="presentation" onClick={() => setShowGuide(false)}>
       <section className="pwa-guide" role="dialog" aria-modal="true" aria-labelledby="pwa-guide-title" onClick={event => event.stopPropagation()}>
         <button className="pwa-guide-close" aria-label="Fermer" onClick={() => setShowGuide(false)}><X size={18}/></button>
