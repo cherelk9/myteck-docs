@@ -24,5 +24,5 @@ test("splits long invoices across multiple pages", () => {
 
 test("escapes PDF delimiters and strips unsupported glyphs", () => {
   const text = makeInvoicePdf(["Client (A) \\ Test — Yaoundé"]).toString("ascii");
-  assert.match(text, /Client \\(A\\) \\\\ Test \? Yaounde/);
+  assert.ok(text.includes("Client \\(A\\) \\\\ Test ? Yaounde"));
 });
