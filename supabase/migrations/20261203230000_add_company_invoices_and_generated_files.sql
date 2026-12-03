@@ -161,6 +161,51 @@ for each row when (new.status = 'cancelled' and old.status is distinct from new.
 execute function public.sync_company_sale_invoice_status();
 revoke all on function public.sync_company_sale_invoice_status() from public, anon, authenticated;
 
+-- Annuler une vente restaure le stock et contre-passe tout encaissement associé.
+create or replace function public.cancel_company_sale(p_sale_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $body$
+declare
+  v_sale public.company_sales%rowtype;
+  v_item record;
+begin
+  if auth.uid() is null then raise exception 'Authentification requise'; end if;
+  select * into v_sale from public.company_sales where id=p_sale_id for update;
+  if not found then raise exception 'Vente introuvable'; end if;
+  if public.company_role(v_sale.company_id) not in ('owner','director') then
+    raise exception 'Seul un responsable peut annuler cette vente';
+  end if;
+  if v_sale.status='cancelled' then return; end if;
+
+  for v_item in
+    select product_id,quantity,unit_price
+    from public.company_sale_items where sale_id=p_sale_id
+  loop
+    update public.products set quantity=quantity+v_item.quantity, updated_at=now()
+    where id=v_item.product_id and company_id=v_sale.company_id;
+    insert into public.stock_movements(user_id,product_id,company_id,movement_type,quantity,unit_cost,reference,notes)
+    values (auth.uid(),v_item.product_id,v_sale.company_id,'return',v_item.quantity,v_item.unit_price,
+      v_sale.sale_number,'Annulation de la vente ' || v_sale.sale_number);
+  end loop;
+
+  update public.company_sales
+  set status='cancelled',cancelled_at=now(),cancelled_by=auth.uid()
+  where id=p_sale_id and status='completed';
+
+  if coalesce(v_sale.amount_paid,0) > 0 then
+    insert into public.cash_transactions(user_id,transaction_type,category,description,amount,transaction_date,reference)
+    values (v_sale.seller_id,'expense','refund','Remboursement vente annulée ' || v_sale.sale_number,
+      v_sale.amount_paid,current_date,v_sale.sale_number);
+  end if;
+end
+$body$;
+revoke all on function public.cancel_company_sale(uuid) from public, anon;
+grant execute on function public.cancel_company_sale(uuid) to authenticated;
+
+
 
 
 -- Variante de confirmation qui conserve les détails client et le mode de règlement.
