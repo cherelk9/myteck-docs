@@ -138,7 +138,8 @@ export default function CompanySalesPage() {
     if (!product || !Number.isFinite(qty) || qty <= 0) { setMessage("Choisissez un produit et une quantité valides."); return; }
     const already = cart.filter(x => x.product_id === product.id).reduce((sum, x) => sum + x.quantity, 0);
     if (already + qty > Number(product.quantity)) { setMessage("La quantité demandée dépasse le stock disponible."); return; }
-    setCart(old => [...old, { product_id: product.id, quantity: qty }]);\n    setSaleRequestKey(null);
+    setCart(old => [...old, { product_id: product.id, quantity: qty }]);
+    setSaleRequestKey(null);
     setQuantity("1"); setMessage("");
   }
 
@@ -176,7 +177,8 @@ export default function CompanySalesPage() {
   async function confirmSale() {
     if (!db || !company || !cart.length) return;
     setBusy(true); setMessage("");
-    const idempotencyKey = saleRequestKey ?? (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "sale-" + Date.now() + "-" + Math.random().toString(36).slice(2));\n    setSaleRequestKey(idempotencyKey);
+    const idempotencyKey = saleRequestKey ?? (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "sale-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+    setSaleRequestKey(idempotencyKey);
     const { data, error } = await db.rpc("record_company_sale_v2", {
       p_company_id: company.id, p_items: cart, p_idempotency_key: idempotencyKey,
       p_customer_name: customerName.trim() || null, p_customer_phone: customerPhone.trim() || null,
