@@ -102,7 +102,11 @@ export default function GestionPage(){
         const claim=await db.from("debt_reminders").update({status:"notified",notified_at:now}).eq("id",reminder.id).eq("user_id",userId).eq("status","pending").select("id").maybeSingle();
         if(!claim.data)continue;
         const debt=byId.get(reminder.debt_id) as any;
-        if(!debt||debt.status==="paid"||debt.status==="cancelled"){
+        if(!debt){
+          await db.from("debt_reminders").update({status:"pending",notified_at:null}).eq("id",reminder.id).eq("user_id",userId);
+          continue;
+        }
+        if(debt.status==="paid"||debt.status==="cancelled"){
           await db.from("debt_reminders").update({status:"dismissed"}).eq("id",reminder.id).eq("user_id",userId);
           continue;
         }
