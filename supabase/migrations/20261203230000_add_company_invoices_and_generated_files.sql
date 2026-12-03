@@ -175,7 +175,7 @@ begin
   if auth.uid() is null then raise exception 'Authentification requise'; end if;
   select * into v_sale from public.company_sales where id=p_sale_id for update;
   if not found then raise exception 'Vente introuvable'; end if;
-  if public.company_role(v_sale.company_id) not in ('owner','director') then
+  if coalesce(public.company_role(v_sale.company_id), '') not in ('owner','director') then
     raise exception 'Seul un responsable peut annuler cette vente';
   end if;
   if v_sale.status='cancelled' then return; end if;
