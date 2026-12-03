@@ -1,0 +1,142 @@
+\set ON_ERROR_STOP on
+
+-- Owner creates the company and migrates their existing personal stock.
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.create_company_workspace('MyTeck SQL test') as company_id \gset
+reset role;
+
+-- Owner adds two sellers and one director.
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.add_company_member(:'company_id','22222222-2222-4222-8222-222222222222','seller');
+select public.add_company_member(:'company_id','33333333-3333-4333-8333-333333333333','seller');
+select public.add_company_member(:'company_id','44444444-4444-4444-8444-444444444444','director');
+reset role;
+
+-- Seller B sells two units. A tampered client price must be ignored: DB price is 100.
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+select (public.record_company_sale(
+  :'company_id',
+  '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":2,"unit_price":1}]'::jsonb,
+  'seller-b-sale-0001'
+)->>'sale_id') as sale_id \gset
+select public.record_company_sale(
+  :'company_id',
+  '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":2,"unit_price":999999}]'::jsonb,
+  'seller-b-sale-0001'
+) as duplicate_result \gset
+select set_config('test.duplicate_result', :'duplicate_result', false);
+select set_config('test.company_id', :'company_id', false);
+select set_config('test.sale_id', :'sale_id', false);
+do $$
+declare v_msg text;
+begin
+  if (current_setting('test.duplicate_result')::jsonb->>'duplicate')::boolean is distinct from true then
+    raise exception 'Idempotent retry was not recognized';
+  end if;
+  if (current_setting('test.duplicate_result')::jsonb->>'total')::numeric <> 200 then
+    raise exception 'Sale total did not use the server product price';
+  end if;
+  if (select count(*) from public.company_sales) <> 1 then
+    raise exception 'Seller can see another seller sales or duplicate sale';
+  end if;
+  if (select quantity from public.products where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 8 then
+    raise exception 'Stock changed more than once on duplicate retry';
+  end if;
+  begin
+    perform public.record_company_sale(
+      current_setting('test.company_id')::uuid,
+      '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":99}]'::jsonb,
+      'seller-b-overstock'
+    );
+    raise exception 'TEST_EXPECTED_STOCK_FAILURE_NOT_RAISED';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg = 'TEST_EXPECTED_STOCK_FAILURE_NOT_RAISED' or v_msg not like 'Stock insuffisant%' then
+      raise exception 'Unexpected oversell test result: %',v_msg;
+    end if;
+  end;
+  if (select quantity from public.products where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 8 then
+    raise exception 'Failed sale did not roll back stock';
+  end if;
+end
+$$;
+reset role;
+
+-- Seller C makes a separate sale and cannot see seller B's sale.
+set role authenticated;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
+select (public.record_company_sale(
+  :'company_id',
+  '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
+  'seller-c-sale-0001'
+)->>'sale_id') as sale_c_id \gset
+select set_config('test.sale_c_id', :'sale_c_id', false);
+do $$
+begin
+  if (select count(*) from public.company_sales) <> 1 then
+    raise exception 'Seller isolation failed';
+  end if;
+end
+$$;
+reset role;
+
+-- Director sees both sellers' sales and can cancel a sale, restoring stock.
+set role authenticated;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
+do $$
+begin
+  if (select count(*) from public.company_sales) <> 2 then
+    raise exception 'Director cannot see all company sales';
+  end if;
+end
+$$;
+select public.cancel_company_sale(:'sale_id'::uuid);
+do $$
+begin
+  if (select quantity from public.products where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 9 then
+    raise exception 'Cancellation did not restore stock';
+  end if;
+  if (select status from public.company_sales where id=current_setting('test.sale_id')::uuid) <> 'cancelled' then
+    raise exception 'Sale cancellation status was not recorded';
+  end if;
+end
+$$;
+reset role;
+
+-- Seller B cannot cancel seller C's sale; the owner can still see both.
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+do $$
+declare v_msg text;
+begin
+  if (select count(*) from public.company_sales) <> 1 then
+    raise exception 'Seller isolation failed after another seller sale';
+  end if;
+  begin
+    perform public.cancel_company_sale(current_setting('test.sale_c_id')::uuid);
+    raise exception 'TEST_EXPECTED_PERMISSION_FAILURE_NOT_RAISED';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg = 'TEST_EXPECTED_PERMISSION_FAILURE_NOT_RAISED' or v_msg <> 'Seul un responsable peut annuler cette vente' then
+      raise exception 'Unexpected seller cancellation test result: %',v_msg;
+    end if;
+  end;
+end
+$$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $$
+begin
+  if (select count(*) from public.company_sales) <> 2 then
+    raise exception 'Owner cannot see all company sales';
+  end if;
+end
+$$;
+reset role;
+
+select 'PASS: company creation, membership roles, shared stock, server-side prices, idempotency, oversell rollback, seller isolation, director visibility and controlled cancellation' as test_result;
