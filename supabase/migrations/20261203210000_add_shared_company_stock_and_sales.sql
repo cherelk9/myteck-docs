@@ -164,14 +164,14 @@ create policy "Members read their companies"
 on public.companies for select to authenticated
 using (public.is_company_member(id));
 create or replace function public.prevent_company_owner_change()
-returns trigger language plpgsql set search_path = '' as $
+returns trigger language plpgsql set search_path = '' as $$
 begin
   if new.owner_id is distinct from old.owner_id then
     raise exception 'Le propriétaire de l’entreprise ne peut pas être modifié';
   end if;
   return new;
 end
-$;
+$$;
 drop trigger if exists companies_owner_immutable on public.companies;
 create trigger companies_owner_immutable before update on public.companies
 for each row execute function public.prevent_company_owner_change();
