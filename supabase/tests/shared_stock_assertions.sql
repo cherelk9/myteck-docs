@@ -18,6 +18,7 @@ reset role;
 -- A non-member must not be able to read or sell from the company's stock.
 set role authenticated;
 select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',false);
+select set_config('test.company_id', :'company_id', false);
 do $body$
 declare v_msg text;
 begin
