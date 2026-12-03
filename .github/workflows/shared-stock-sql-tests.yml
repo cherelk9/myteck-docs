@@ -56,6 +56,11 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203230000_add_company_invoices_and_generated_files.sql
 
+      - name: Apply invoice RLS and performance index refinements
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203240000_refine_invoice_rls_and_performance_indexes.sql
+
       - name: Test stock, prices, roles, idempotency and rollback
         env:
           PGPASSWORD: postgres
