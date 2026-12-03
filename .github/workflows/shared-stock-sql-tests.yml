@@ -51,6 +51,11 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203210000_add_shared_company_stock_and_sales.sql
 
+      - name: Apply automatic invoices and generated files migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203230000_add_company_invoices_and_generated_files.sql
+
       - name: Test stock, prices, roles, idempotency and rollback
         env:
           PGPASSWORD: postgres
