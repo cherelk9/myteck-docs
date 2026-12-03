@@ -30,6 +30,11 @@ select public.record_company_sale(
 select set_config('test.duplicate_result', :'duplicate_result', false);
 select set_config('test.company_id', :'company_id', false);
 select set_config('test.sale_id', :'sale_id', false);
+select invoice_id::text as invoice_id
+from public.company_sales
+where id = :'sale_id'::uuid \gset
+select set_config('test.invoice_id', :'invoice_id', false);
+
 do $$
 declare v_msg text;
 begin
@@ -38,6 +43,18 @@ begin
   end if;
   if (current_setting('test.duplicate_result')::jsonb->>'total')::numeric <> 200 then
     raise exception 'Sale total did not use the server product price';
+  end if;
+  if (select count(*) from public.invoices where id=current_setting('test.invoice_id')::uuid and total=200 and document_type='invoice') <> 1 then
+    raise exception 'Automatic invoice was not generated with the correct total';
+  end if;
+  if (select count(*) from public.invoice_items where invoice_id=current_setting('test.invoice_id')::uuid) <> 1 then
+    raise exception 'Automatic invoice line was not generated';
+  end if;
+  if (public.verify_company_invoice((select verification_token from public.invoices where id=current_setting('test.invoice_id')::uuid))->>'valid')::boolean is distinct from true then
+    raise exception 'Invoice verification token did not validate';
+  end if;
+  if (select count(*) from public.notifications where user_id='22222222-2222-4222-8222-222222222222' and kind='generated_file') <> 1 then
+    raise exception 'Invoice-ready notification was not generated';
   end if;
   if (select count(*) from public.company_sales) <> 1 then
     raise exception 'Seller can see another seller sales or duplicate sale';
@@ -63,6 +80,22 @@ begin
   end if;
 end
 $$;
+-- Registering a generated artifact creates a download-center notification.
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+insert into public.generated_files(user_id,company_id,invoice_id,file_name,storage_path,mime_type,size_bytes)
+values ('22222222-2222-4222-8222-222222222222',current_setting('test.company_id')::uuid,
+  current_setting('test.invoice_id')::uuid,'Facture-test.pdf','22222222-2222-4222-8222-222222222222/test.pdf','application/pdf',1200);
+do $
+begin
+  if (select count(*) from public.generated_files where user_id=auth.uid()) <> 1 then
+    raise exception 'Generated file metadata was not stored';
+  end if;
+  if (select count(*) from public.notifications where user_id=auth.uid() and kind='generated_file') <> 2 then
+    raise exception 'Generated file download notification was not created';
+  end if;
+end
+$;
 reset role;
 
 -- Seller C makes a separate sale and cannot see seller B's sale.
