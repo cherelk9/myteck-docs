@@ -132,3 +132,7 @@
 @media(hover:none){
  .primary:hover,.quick-card:hover{transform:none}
 }
+
+.ai-consent{display:flex;align-items:flex-start;gap:9px;margin-top:14px;color:#66758d;font-size:12px;line-height:1.5}
+.ai-consent input{width:16px;height:16px;flex:0 0 16px;margin:1px 0 0;accent-color:#3978ff}
+@media(max-width:700px){.studio-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;padding-bottom:5px}.studio-tabs button{flex:0 0 auto;white-space:nowrap}.studio-columns{grid-template-columns:1fr}}
