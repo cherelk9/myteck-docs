@@ -126,7 +126,9 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     return jsonError("La facture a été générée, mais l'enregistrement dans le centre de téléchargement a échoué.", 503);
   }
 
-  const responseBody = new Uint8Array(pdf.byteLength);\n  responseBody.set(pdf);\n  return new Response(responseBody, {
+  const responseBody = new Uint8Array(pdf.byteLength);
+  responseBody.set(pdf);
+  return new Response(responseBody, {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
