@@ -12,11 +12,50 @@ select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111'
 select public.add_company_member(:'company_id','22222222-2222-4222-8222-222222222222','seller');
 select public.add_company_member(:'company_id','33333333-3333-4333-8333-333333333333','seller');
 select public.add_company_member(:'company_id','44444444-4444-4444-8444-444444444444','director');
+insert into storage.objects(bucket_id,name,owner_id) values ('company-product-images', :'company_id' || '/11111111-1111-4111-8111-111111111111/photo.jpg', '11111111-1111-4111-8111-111111111111');
+reset role;
+
+-- A non-member must not be able to read or sell from the company's stock.
+set role authenticated;
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',false);
+select set_config('test.company_id', :'company_id', false);
+do $body$
+declare v_msg text;
+begin
+  begin
+    perform public.record_company_sale(
+      current_setting('test.company_id')::uuid,
+      '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
+      'outsider-sale-0001'
+    );
+    raise exception 'TEST_EXPECTED_NON_MEMBER_DENIAL_NOT_RAISED';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg = 'TEST_EXPECTED_NON_MEMBER_DENIAL_NOT_RAISED' or v_msg <> 'Accès à cet espace refusé' then
+      raise exception 'Unexpected non-member access result: %',v_msg;
+    end if;
+  end;
+end
+$body$;
 reset role;
 
 -- Seller B sells two units. A tampered client price must be ignored: DB price is 100.
 set role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+select set_config('test.company_id', :'company_id', false);
+do $body$
+begin
+  if (select count(*) from storage.objects where bucket_id='company-product-images') <> 1 then
+    raise exception 'Company seller cannot read shared product image';
+  end if;
+  begin
+    insert into storage.objects(bucket_id,name,owner_id) values ('company-product-images', current_setting('test.company_id') || '/22222222-2222-4222-8222-222222222222/forbidden.jpg', auth.uid());
+    raise exception 'TEST_EXPECTED_IMAGE_UPLOAD_DENIED_NOT_RAISED';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$body$;
 select (public.record_company_sale(
   :'company_id',
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":2,"unit_price":1}]'::jsonb,
@@ -30,6 +69,11 @@ select public.record_company_sale(
 select set_config('test.duplicate_result', :'duplicate_result', false);
 select set_config('test.company_id', :'company_id', false);
 select set_config('test.sale_id', :'sale_id', false);
+select invoice_id::text as invoice_id
+from public.company_sales
+where id = :'sale_id'::uuid \gset
+select set_config('test.invoice_id', :'invoice_id', false);
+
 do $$
 declare v_msg text;
 begin
@@ -38,6 +82,18 @@ begin
   end if;
   if (current_setting('test.duplicate_result')::jsonb->>'total')::numeric <> 200 then
     raise exception 'Sale total did not use the server product price';
+  end if;
+  if (select count(*) from public.invoices where id=current_setting('test.invoice_id')::uuid and total=200 and document_type='invoice') <> 1 then
+    raise exception 'Automatic invoice was not generated with the correct total';
+  end if;
+  if (select count(*) from public.invoice_items where invoice_id=current_setting('test.invoice_id')::uuid) <> 1 then
+    raise exception 'Automatic invoice line was not generated';
+  end if;
+  if (public.verify_company_invoice((select verification_token from public.invoices where id=current_setting('test.invoice_id')::uuid))->>'valid')::boolean is distinct from true then
+    raise exception 'Invoice verification token did not validate';
+  end if;
+  if (select count(*) from public.notifications where user_id='22222222-2222-4222-8222-222222222222' and kind='sale') <> 1 then
+    raise exception 'Invoice-ready notification was not generated';
   end if;
   if (select count(*) from public.company_sales) <> 1 then
     raise exception 'Seller can see another seller sales or duplicate sale';
@@ -63,17 +119,72 @@ begin
   end if;
 end
 $$;
+-- Registering a generated artifact creates a download-center notification.
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+insert into public.generated_files(user_id,company_id,invoice_id,file_name,storage_path,mime_type,size_bytes)
+values ('22222222-2222-4222-8222-222222222222',current_setting('test.company_id')::uuid,
+  current_setting('test.invoice_id')::uuid,'Facture-test.pdf','22222222-2222-4222-8222-222222222222/test.pdf','application/pdf',1200);
+do $body$
+begin
+  if (select count(*) from public.generated_files where user_id=auth.uid()) <> 1 then
+    raise exception 'Generated file metadata was not stored';
+  end if;
+  if (select count(*) from public.notifications where user_id=auth.uid() and kind='generated_file') <> 1 then
+    raise exception 'Generated file download notification was not created';
+  end if;
+end
+$body$;
+reset role;
+
+-- A non-member cannot cancel a company sale either.
+set role authenticated;
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',false);
+do $body$
+declare v_msg text;
+begin
+  begin
+    perform public.cancel_company_sale(current_setting('test.sale_id')::uuid);
+    raise exception 'TEST_EXPECTED_NON_MEMBER_CANCEL_DENIAL_NOT_RAISED';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg = 'TEST_EXPECTED_NON_MEMBER_CANCEL_DENIAL_NOT_RAISED' or v_msg <> 'Seul un responsable peut annuler cette vente' then
+      raise exception 'Unexpected non-member cancellation result: %',v_msg;
+    end if;
+  end;
+end
+$body$;
 reset role;
 
 -- Seller C makes a separate sale and cannot see seller B's sale.
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
-select (public.record_company_sale(
+select (public.record_company_sale_v2(
   :'company_id',
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
-  'seller-c-sale-0001'
+  'seller-c-sale-0001',
+  'Client test',
+  '+237600000000',
+  'mobile_money',
+  'MOMO-TEST-001',
+  50
 )->>'sale_id') as sale_c_id \gset
 select set_config('test.sale_c_id', :'sale_c_id', false);
+select set_config('test.sale_c_invoice_id', (select invoice_id::text from public.company_sales where id=:'sale_c_id'::uuid), false);
+do $body$
+begin
+  if (select count(*) from public.company_sales where id=current_setting('test.sale_c_id')::uuid and customer_name='Client test' and payment_method='mobile_money' and amount_paid=50) <> 1 then
+    raise exception 'Customer and payment details were not saved on the sale';
+  end if;
+  if (select count(*) from public.invoices where id=current_setting('test.sale_c_invoice_id')::uuid and paid_amount=50 and status='partially_paid') <> 1 then
+    raise exception 'Invoice payment status was not updated';
+  end if;
+  if (select count(*) from public.cash_transactions where user_id=auth.uid() and category='sale' and amount=50) <> 1 then
+    raise exception 'Sale payment cash entry was not created';
+  end if;
+end
+$body$;
+
 do $$
 begin
   if (select count(*) from public.company_sales) <> 1 then
@@ -91,6 +202,9 @@ begin
   if (select count(*) from public.company_sales) <> 2 then
     raise exception 'Director cannot see all company sales';
   end if;
+  if (select count(*) from public.invoices where document_type='invoice') <> 2 then
+    raise exception 'Director cannot see all company invoices';
+  end if;
 end
 $$;
 select public.cancel_company_sale(:'sale_id'::uuid);
@@ -101,6 +215,9 @@ begin
   end if;
   if (select status from public.company_sales where id=current_setting('test.sale_id')::uuid) <> 'cancelled' then
     raise exception 'Sale cancellation status was not recorded';
+  end if;
+  if (select status from public.invoices where id=current_setting('test.invoice_id')::uuid) <> 'cancelled' then
+    raise exception 'Invoice was not cancelled with its sale';
   end if;
 end
 $$;
@@ -130,13 +247,68 @@ reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-do $$
+do $body$
 begin
   if (select count(*) from public.company_sales) <> 2 then
     raise exception 'Owner cannot see all company sales';
   end if;
+  if (select count(*) from public.invoices where document_type='invoice') <> 2 then
+    raise exception 'Owner cannot see all company invoices';
+  end if;
 end
-$$;
+$body$;
+select public.cancel_company_sale(:'sale_c_id'::uuid);
+do $body$
+begin
+  if (select quantity from public.products where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 10 then
+    raise exception 'Second cancellation did not restore the full stock';
+  end if;
+  if (select count(*) from public.cash_transactions where user_id='33333333-3333-4333-8333-333333333333' and category='refund' and amount=50) <> 1 then
+    raise exception 'Paid sale cancellation did not reverse the cash entry';
+  end if;
+  if (select status from public.invoices where id=current_setting('test.sale_c_invoice_id')::uuid) <> 'cancelled' then
+    raise exception 'Paid sale invoice was not cancelled';
+  end if;
+end
+$body$;
 reset role;
 
 select 'PASS: company creation, membership roles, shared stock, server-side prices, idempotency, oversell rollback, seller isolation, director visibility and controlled cancellation' as test_result;
+
+
+do $body$
+begin
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='products_company_name_idx') then
+    raise exception 'Missing shared product lookup index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='company_sales_company_date_idx') then
+    raise exception 'Missing company sales history index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='generated_files_user_date_idx') then
+    raise exception 'Missing generated file history index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='generated_files_expiry_idx') then
+    raise exception 'Missing generated file expiry index';
+  end if;
+  if (select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'Company % product images') < 3 then
+    raise exception 'Expected company product image access policies are missing';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='companies_owner_id_idx') then
+    raise exception 'Missing company owner index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='company_sale_items_product_idx') then
+    raise exception 'Missing sale item product index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='generated_files_invoice_idx') then
+    raise exception 'Missing generated file invoice index';
+  end if;
+  if (select count(*) from pg_policies where schemaname='public' and tablename='invoices' and cmd='SELECT') <> 1 then
+    raise exception 'Invoice SELECT policies are not consolidated';
+  end if;
+  if (select count(*) from pg_policies where schemaname='public' and tablename='invoice_items' and cmd='SELECT') <> 1 then
+    raise exception 'Invoice item SELECT policies are not consolidated';
+  end if;
+
+end
+$body$;
+
