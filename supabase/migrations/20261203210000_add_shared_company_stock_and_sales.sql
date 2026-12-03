@@ -292,7 +292,7 @@ declare
   v_price numeric(14,2);
   v_name text;
   v_line numeric(14,2);
-  v_existing_total numeric(14,2);
+  v_existing_total numeric(14,2);\n  v_existing_seller uuid;
 begin
   if v_user is null then raise exception 'Authentification requise'; end if;
   if public.company_role(p_company_id) not in ('owner','director','seller') then
@@ -323,11 +323,11 @@ begin
     begin
       v_product_id := (v_item->>'product_id')::uuid;
       v_qty := (v_item->>'quantity')::numeric;
-      v_price := (v_item->>'unit_price')::numeric;
+      v_price := null;
     exception when others then
       raise exception 'Ligne de vente invalide';
     end;
-    if v_qty is null or v_qty <= 0 or v_price is null or v_price < 0 then
+    if v_qty is null or v_qty <= 0 then
       raise exception 'Quantité ou prix invalide';
     end if;
 
@@ -335,7 +335,7 @@ begin
     set quantity = p.quantity - v_qty, updated_at = now()
     where p.id = v_product_id and p.company_id = p_company_id
       and p.active = true and p.quantity >= v_qty
-    returning p.name into v_name;
+    returning p.name,p.sale_price into v_name,v_price;
 
     if not found then
       raise exception 'Stock insuffisant ou produit indisponible : %', v_product_id;
