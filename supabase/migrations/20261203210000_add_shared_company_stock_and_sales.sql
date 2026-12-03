@@ -296,7 +296,7 @@ declare
   v_existing_seller uuid;
 begin
   if v_user is null then raise exception 'Authentification requise'; end if;
-  if public.company_role(p_company_id) not in ('owner','director','seller') then
+  if coalesce(public.company_role(p_company_id), '') not in ('owner','director','seller') then
     raise exception 'Accès à cet espace refusé';
   end if;
   if p_items is null or jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) = 0 or jsonb_array_length(p_items) > 100 then
@@ -375,7 +375,7 @@ declare
 begin
   select * into v_sale from public.company_sales where id=p_sale_id for update;
   if not found then raise exception 'Vente introuvable'; end if;
-  if public.company_role(v_sale.company_id) not in ('owner','director') then
+  if coalesce(public.company_role(v_sale.company_id), '') not in ('owner','director') then
     raise exception 'Seul un responsable peut annuler cette vente';
   end if;
   if v_sale.status='cancelled' then return; end if;
