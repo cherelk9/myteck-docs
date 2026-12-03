@@ -144,7 +144,7 @@ do $body$
 declare v_msg text;
 begin
   begin
-    perform public.cancel_company_sale(:'sale_id'::uuid);
+    perform public.cancel_company_sale(current_setting('test.sale_id')::uuid);
     raise exception 'TEST_EXPECTED_NON_MEMBER_CANCEL_DENIAL_NOT_RAISED';
   exception when others then
     get stacked diagnostics v_msg = message_text;
