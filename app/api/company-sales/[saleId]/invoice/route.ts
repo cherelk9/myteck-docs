@@ -75,6 +75,7 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     .select("id,sale_number,total,created_at,seller_id,company_id,invoice_id,customer_name,customer_phone,payment_method,payment_reference,amount_paid")
     .eq("id", saleId).single();
   if (saleError || !sale) return jsonError("Vente introuvable ou accès refusé.", 404);
+  if (sale.status !== "completed") return jsonError("Une vente annulée ne peut pas produire de facture téléchargeable.", 409);
   if (!sale.invoice_id) return jsonError("La facture de cette vente n'est pas encore disponible. Vérifiez que la migration de facturation est appliquée.", 409);
 
   const [{ data: company }, { data: invoice, error: invoiceError }, { data: items, error: itemsError }] = await Promise.all([
