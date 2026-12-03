@@ -61,6 +61,31 @@ export default function Home(){
   return ()=>{window.removeEventListener("pointerdown",unlock);window.removeEventListener("touchstart",unlock);window.removeEventListener("keydown",unlock);};
  },[]);
  useEffect(()=>{
+  if(!db||!user?.id)return;
+  let cancelled=false;
+  async function checkDueDebts(){
+   const now=new Date().toISOString();
+   const {data:due,error}=await db.from("debt_reminders").select("id,debt_id").eq("user_id",user.id).eq("status","pending").lte("reminder_at",now);
+   if(error||!due?.length)return;
+   for(const reminder of due){
+    if(cancelled)return;
+    const claim=await db.from("debt_reminders").update({status:"notified",notified_at:now}).eq("id",reminder.id).eq("user_id",user.id).eq("status","pending").select("id").maybeSingle();
+    if(!claim.data)continue;
+    const {data:debt,error:debtError}=await db.from("customer_debts").select("id,customer_name,customer_phone,total_amount,paid_amount,status").eq("id",reminder.debt_id).eq("user_id",user.id).maybeSingle();
+    if(debtError||!debt||debt.status==="paid"||debt.status==="cancelled"){
+     await db.from("debt_reminders").update({status:"dismissed"}).eq("id",reminder.id).eq("user_id",user.id);
+     continue;
+    }
+    const balance=Math.max(0,Number(debt.total_amount)-Number(debt.paid_amount));
+    const phone=debt.customer_phone?" Téléphone : "+debt.customer_phone+".":" Aucun numéro de téléphone renseigné.";
+    const {error:noticeError}=await db.from("notifications").insert({user_id:user.id,title:"Échéance de dette aujourd’hui",message:debt.customer_name+" doit "+new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(balance)+" FCFA."+phone,kind:"debt_due",metadata:{debt_id:debt.id}});
+    if(noticeError)await db.from("debt_reminders").update({status:"pending",notified_at:null}).eq("id",reminder.id).eq("user_id",user.id);
+   }
+  }
+  void checkDueDebts();
+  return()=>{cancelled=true;};
+ },[db,user?.id]);
+ useEffect(()=>{
   if(!db||!user)return;
   const channel=db.channel("user-notifications-"+user.id).on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"user_id=eq."+user.id},payload=>{
    if(payload.eventType==="INSERT"){
