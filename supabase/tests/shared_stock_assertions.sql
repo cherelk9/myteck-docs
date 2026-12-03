@@ -12,11 +12,25 @@ select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111'
 select public.add_company_member(:'company_id','22222222-2222-4222-8222-222222222222','seller');
 select public.add_company_member(:'company_id','33333333-3333-4333-8333-333333333333','seller');
 select public.add_company_member(:'company_id','44444444-4444-4444-8444-444444444444','director');
+insert into storage.objects(bucket_id,name,owner_id) values ('company-product-images', :'company_id' || '/11111111-1111-4111-8111-111111111111/photo.jpg', '11111111-1111-4111-8111-111111111111');
 reset role;
 
 -- Seller B sells two units. A tampered client price must be ignored: DB price is 100.
 set role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+do $
+begin
+  if (select count(*) from storage.objects where bucket_id='company-product-images') <> 1 then
+    raise exception 'Company seller cannot read shared product image';
+  end if;
+  begin
+    insert into storage.objects(bucket_id,name,owner_id) values ('company-product-images', current_setting('test.company_id') || '/22222222-2222-4222-8222-222222222222/forbidden.jpg', auth.uid());
+    raise exception 'TEST_EXPECTED_IMAGE_UPLOAD_DENIED_NOT_RAISED';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$;
 select (public.record_company_sale(
   :'company_id',
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":2,"unit_price":1}]'::jsonb,
