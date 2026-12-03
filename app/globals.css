@@ -78,3 +78,61 @@
 @media(max-width:680px){
  .notification-panel{width:calc(100vw - 24px)!important;max-height:calc(100dvh - 112px)!important;top:50%!important}
 }
+
+/* Ajustements responsives complémentaires — conservation de la charte Myteck Docs */
+.shell,.main,.content,.editor-content,.studio-wrap{min-width:0}
+.content{width:100%}
+.paper,.studio-card,.docs-panel{max-width:100%}
+.document-title,.document-body{max-width:100%}
+.pwa-install-message{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:41;width:min(520px,calc(100vw - 28px));padding:12px 15px;border:1px solid #dce7fb;border-radius:12px;background:#fff;color:#315b9f;box-shadow:0 10px 28px #10264d20;font-size:12px;line-height:1.5;text-align:center}
+@media(max-width:1024px){
+ .shell{grid-template-columns:220px minmax(0,1fr)}
+ .sidebar{padding:24px 14px}
+ .topbar{padding:0 22px}
+ .content{padding-left:24px;padding-right:24px}
+ .paper{padding-left:44px;padding-right:44px}
+}
+@media(max-width:760px){
+ .shell{display:block}
+ .sidebar{display:none}
+ .main{width:100%}
+ .topbar{padding:0 16px}
+ .content{padding:26px 16px 44px}
+ .welcome{align-items:flex-start}
+ .welcome-actions{width:100%}
+ .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .docs-panel{overflow:hidden}
+ .doc-row{min-width:0}
+ .doc-info{min-width:0}
+ .editor-content{padding-left:12px;padding-right:12px}
+ .paper{padding:28px 20px}
+ .studio-wrap{padding-left:14px;padding-right:14px}
+}
+@media(max-width:420px){
+ .topbar{height:58px}
+ .crumb{font-size:11px}
+ .top-actions{gap:7px}
+ .profile-trigger{gap:4px}
+ .content{padding-left:12px;padding-right:12px}
+ .stats{gap:7px}
+ .stat{padding:11px 9px}
+ .stat-label{font-size:10px}
+ .stat-value{font-size:19px}
+ .quick-card{padding:12px}
+ .quick-card strong{font-size:12px}
+ .doc-row{gap:7px;padding:11px 9px}
+ .doc-main{gap:8px}
+ .file-icon{width:32px;height:36px}
+ .delete-one{padding:6px}
+ .paper{padding:24px 14px}
+ .document-title{font-size:21px}
+ .pwa-install{right:10px;bottom:10px;padding:11px 13px}
+ .pwa-state{max-width:calc(100vw - 20px);text-align:center;white-space:normal}
+}
+@media(hover:none){
+ .primary:hover,.quick-card:hover{transform:none}
+}
+
+.ai-consent{display:flex;align-items:flex-start;gap:9px;margin-top:14px;color:#66758d;font-size:12px;line-height:1.5}
+.ai-consent input{width:16px;height:16px;flex:0 0 16px;margin:1px 0 0;accent-color:#3978ff}
+@media(max-width:700px){.studio-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;padding-bottom:5px}.studio-tabs button{flex:0 0 auto;white-space:nowrap}.studio-columns{grid-template-columns:1fr}}

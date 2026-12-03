@@ -1,1 +1,22 @@
-.env*\n!.env.example\nnode_modules\n.next\nout\n.vercel\n.DS_Store\n*.tsbuildinfo\n
+# Dependencies and build output
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+.DS_Store
+
+# Environment variables: never commit real credentials
+.env
+.env.*
+!.env.example
+.env.local
+.env.*.local
+
+# Private keys and credential exports
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
