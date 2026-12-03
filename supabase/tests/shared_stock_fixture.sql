@@ -20,6 +20,7 @@ create function storage.foldername(name text) returns text[]
 language sql immutable
 as $body$ select (string_to_array(name, '/'))[1:greatest(array_length(string_to_array(name, '/'),1)-1,0)] $body$;
 alter table storage.objects enable row level security;
+grant select,insert,update,delete on storage.objects to authenticated;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid
 language sql stable
