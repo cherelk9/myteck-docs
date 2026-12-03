@@ -190,6 +190,7 @@ declare
   v_method text := coalesce(p_payment_method,'cash');
   v_reference text := nullif(trim(coalesce(p_payment_reference,'')), '');
 begin
+  if auth.uid() is null then raise exception 'Authentification requise'; end if;
   if v_name is not null and length(v_name) > 120 then raise exception 'Nom du client trop long'; end if;
   if v_phone is not null and length(v_phone) > 40 then raise exception 'Téléphone trop long'; end if;
   if v_reference is not null and length(v_reference) > 120 then raise exception 'Référence de paiement trop longue'; end if;
