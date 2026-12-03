@@ -24,6 +24,7 @@ export default function StudioPage() {
   const [aiConsent,setAiConsent] = useState(false);
   const [aiBusy,setAiBusy] = useState(false);
   const [translating,setTranslating] = useState(false);
+  const [translationConsent,setTranslationConsent] = useState(false);
   const [message,setMessage] = useState("");
   const [pdfBusy,setPdfBusy] = useState(false);
   const [pdfProgress,setPdfProgress] = useState("");
@@ -66,6 +67,7 @@ export default function StudioPage() {
     return outputs.join("\n");
   }
   async function translateText() {
+    if(!translationConsent){setMessage("Confirmez d’abord l’envoi du texte au service de traduction externe.");return;}
     if(!input.trim()){setMessage("Ajoutez d’abord un texte à traduire.");return;}
     setTranslating(true);setMessage("");
     try{const result=await translateContent(input);setTranslated(result);setMessage(source===target?"Les langues sont identiques : le texte original est conservé.":"Traduction terminée. Relisez le résultat avant toute utilisation officielle.");}
@@ -112,7 +114,9 @@ export default function StudioPage() {
     return pages.join("\n\n");
   }
   async function handleTranslationPdf(file?:File){
-    if(!file)return;setPdfBusy(true);setTranslating(true);setMessage("");setTranslationPdfName(file.name);
+    if(!file)return;
+    if(!translationConsent){setMessage("Confirmez d’abord l’envoi du texte extrait au service de traduction externe.");if(translatePdfRef.current)translatePdfRef.current.value="";return;}
+    setPdfBusy(true);setTranslating(true);setMessage("");setTranslationPdfName(file.name);
     try{const extracted=await extractPdf(file,setPdfProgress);if(!extracted.trim())throw new Error("Aucun texte n’a pu être extrait de ce PDF.");setInput(extracted);setPdfProgress("Traduction du document complet…");const result=await translateContent(extracted);setTranslated(result);setMessage("Document PDF traité : "+file.name+". "+(extracted.match(/\[Page \d+\]/g)||[]).length+" pages détectées. Vérifiez le résultat avant utilisation.");}
     catch(e){setMessage(e instanceof Error?e.message:"Le traitement du PDF a échoué.");}
     finally{setPdfBusy(false);setTranslating(false);setPdfProgress("");}
@@ -247,7 +251,8 @@ export default function StudioPage() {
         <div className="pdf-import-row"><button className="studio-upload" onClick={()=>translatePdfRef.current?.click()} disabled={pdfBusy}><Upload size={17}/> Importer un PDF à traduire</button>{translationPdfName&&<span className="pdf-file-name">{translationPdfName}</span>}</div>
         {pdfBusy&&<p className="pdf-progress" role="status"><LoaderCircle className="spin" size={15}/> {pdfProgress||"Traitement du PDF…"}</p>}
         <div className="studio-columns"><label>Texte original<textarea value={input} onChange={e=>setInput(e.target.value)} placeholder="Collez ici le texte à traduire…" rows={12}/></label><label>Résultat traduit<textarea value={translated} onChange={e=>setTranslated(e.target.value)} placeholder="La traduction apparaîtra ici…" rows={12}/></label></div>
-        <div className="studio-actions"><button className="studio-primary" onClick={()=>void translateText()} disabled={translating||pdfBusy}>{translating?<LoaderCircle className="spin" size={16}/>:<WandSparkles size={16}/>} {translating?"Traduction…":"Traduire gratuitement"}</button><button className="studio-secondary" onClick={downloadText} disabled={!translated}><Download size={16}/> Télécharger le texte</button><button className="studio-secondary" onClick={printTranslation} disabled={!translated}><Printer size={16}/> Exporter en PDF</button></div>
+        <label className="ai-consent"><input type="checkbox" checked={translationConsent} onChange={e=>setTranslationConsent(e.target.checked)}/> J’accepte que le texte saisi ou extrait du PDF soit transmis au service tiers MyMemory pour traduction. Je comprends que ce service externe peut traiter et conserver temporairement le contenu selon ses propres règles.</label>
+        <div className="studio-actions"><button className="studio-primary" onClick={()=>void translateText()} disabled={translating||pdfBusy||!translationConsent}>{translating?<LoaderCircle className="spin" size={16}/>:<WandSparkles size={16}/>} {translating?"Traduction…":"Traduire gratuitement"}</button><button className="studio-secondary" onClick={downloadText} disabled={!translated}><Download size={16}/> Télécharger le texte</button><button className="studio-secondary" onClick={printTranslation} disabled={!translated}><Printer size={16}/> Exporter en PDF</button></div>
         <p className="studio-hint">Les PDF sont lus page par page et les pages scannées sont traitées par OCR dans le navigateur. Le texte extrait est traduit puis peut être exporté en PDF ; la mise en page originale du PDF source n’est pas reproduite à l’identique. Le service gratuit tiers peut appliquer des quotas. Ne transmettez pas de données confidentielles.</p>
       </section>}
       {tab==="ocr" && <section className="studio-card">
