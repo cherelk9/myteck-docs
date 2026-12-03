@@ -72,7 +72,7 @@ select (public.record_company_sale(
   :'company_id',
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
   'seller-c-sale-0001'
-)->>'sale_id') as sale_c_id \\gset
+)->>'sale_id') as sale_c_id \gset
 select set_config('test.sale_c_id', :'sale_c_id', false);
 do $$
 begin
