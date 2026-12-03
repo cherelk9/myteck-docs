@@ -1,53 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
+import { makeInvoicePdf } from "@/lib/invoice-pdf.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
-}
-
-function pdfSafe(value: unknown): string {
-  return String(value ?? "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\x20-\x7E]/g, "?")
-    .replace(/\\/g, "\\\\")
-    .replace(/\(/g, "\\(")
-    .replace(/\)/g, "\\)");
-}
-
-function makePdf(lines: string[]): Buffer {
-  const content = [
-    "BT",
-    "/F1 18 Tf",
-    "50 790 Td",
-    "(MYTECK DOCS) Tj",
-    "/F1 11 Tf",
-    ...lines.map((line, index) => (index === 0 ? "0 -34 Td" : "0 -20 Td") + "\n(" + pdfSafe(line) + ") Tj"),
-    "ET"
-  ].join("\n");
-  const stream = Buffer.from(content, "ascii");
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-    "<< /Length " + stream.length + " >>\nstream\n" + stream.toString("ascii") + "\nendstream"
-  ];
-  let pdf = "%PDF-1.4\n";
-  const offsets = [0];
-  objects.forEach((obj, index) => {
-    offsets.push(Buffer.byteLength(pdf, "ascii"));
-    pdf += (index + 1) + " 0 obj\n" + obj + "\nendobj\n";
-  });
-  const xrefOffset = Buffer.byteLength(pdf, "ascii");
-  pdf += "xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n";
-  for (let i = 1; i < offsets.length; i++) pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
-  pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF";
-  return Buffer.from(pdf, "ascii");
 }
 
 export async function GET(request: Request, context: { params: Promise<{ saleId: string }> }) {
@@ -107,7 +67,7 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     "Code de verification : " + invoice.verification_token,
     "Document genere par MyTeck Docs"
   ];
-  const pdf = makePdf(lines);
+  const pdf = makeInvoicePdf(lines);
   const fileId = randomUUID();
   const fileName = "Facture-" + invoice.invoice_number + ".pdf";
   const storagePath = auth.user.id + "/" + fileId + ".pdf";
