@@ -72,7 +72,11 @@ export default function Home(){
     const claim=await db.from("debt_reminders").update({status:"notified",notified_at:now}).eq("id",reminder.id).eq("user_id",user.id).eq("status","pending").select("id").maybeSingle();
     if(!claim.data)continue;
     const {data:debt,error:debtError}=await db.from("customer_debts").select("id,customer_name,customer_phone,total_amount,paid_amount,status").eq("id",reminder.debt_id).eq("user_id",user.id).maybeSingle();
-    if(debtError||!debt||debt.status==="paid"||debt.status==="cancelled"){
+    if(debtError||!debt){
+     await db.from("debt_reminders").update({status:"pending",notified_at:null}).eq("id",reminder.id).eq("user_id",user.id);
+     continue;
+    }
+    if(debt.status==="paid"||debt.status==="cancelled"){
      await db.from("debt_reminders").update({status:"dismissed"}).eq("id",reminder.id).eq("user_id",user.id);
      continue;
     }
