@@ -101,12 +101,32 @@ reset role;
 -- Seller C makes a separate sale and cannot see seller B's sale.
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
-select (public.record_company_sale(
+select (public.record_company_sale_v2(
   :'company_id',
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
-  'seller-c-sale-0001'
+  'seller-c-sale-0001',
+  'Client test',
+  '+237600000000',
+  'mobile_money',
+  'MOMO-TEST-001',
+  50
 )->>'sale_id') as sale_c_id \gset
 select set_config('test.sale_c_id', :'sale_c_id', false);
+select set_config('test.sale_c_invoice_id', (select invoice_id::text from public.company_sales where id=:'sale_c_id'::uuid), false);
+do $body$
+begin
+  if (select count(*) from public.company_sales where id=current_setting('test.sale_c_id')::uuid and customer_name='Client test' and payment_method='mobile_money' and amount_paid=50) <> 1 then
+    raise exception 'Customer and payment details were not saved on the sale';
+  end if;
+  if (select count(*) from public.invoices where id=current_setting('test.sale_c_invoice_id')::uuid and paid_amount=50 and status='partially_paid') <> 1 then
+    raise exception 'Invoice payment status was not updated';
+  end if;
+  if (select count(*) from public.cash_transactions where user_id=auth.uid() and category='sale' and amount=50) <> 1 then
+    raise exception 'Sale payment cash entry was not created';
+  end if;
+end
+$body$;
+
 do $$
 begin
   if (select count(*) from public.company_sales) <> 1 then
