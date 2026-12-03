@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import { makeInvoicePdf } from "@/lib/invoice-pdf.js";
+import { makeInvoicePdf } from "@/lib/invoice-pdf.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
