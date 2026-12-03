@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 
@@ -82,7 +83,7 @@ export default function CompanySalesPage() {
     e.preventDefault();
     if (!db || !companyName.trim()) return;
     setBusy(true); setMessage("");
-    const { data, error } = await db.rpc("create_company_workspace", { p_name: companyName.trim() });
+    const { error } = await db.rpc("create_company_workspace", { p_name: companyName.trim() });
     if (error) setMessage(error.message);
     else { setCompanyName(""); setMessage("Espace entreprise créé. Votre stock personnel existant a été rattaché à cet espace."); await refresh(); }
     setBusy(false);
@@ -234,7 +235,7 @@ export default function CompanySalesPage() {
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Inventaire partagé</h2><p>Les quantités et photos sont communes à tous les vendeurs.</p></div><Package /></div>
           <div className="docs-panel">{products.map(p => <div className="doc-row" key={p.id}>
-            {p.image_url ? <img src={p.image_url} alt={p.name} style={{width:48,height:48,objectFit:"cover",borderRadius:10}} /> : <div className="file-icon"><Package size={18} /></div>}
+            {p.image_url ? <Image src={p.image_url} alt={p.name} width={48} height={48} unoptimized style={{width:48,height:48,objectFit:"cover",borderRadius:10}} /> : <div className="file-icon"><Package size={18} /></div>}
             <div className="doc-info"><strong>{p.name}</strong><span>{p.sku ?? "Sans référence"} · {money(Number(p.sale_price))}</span></div>
             <strong>{p.quantity} {p.unit}</strong>
           </div>)}{products.length === 0 && <p className="empty">Aucun produit dans le stock partagé.</p>}</div>
