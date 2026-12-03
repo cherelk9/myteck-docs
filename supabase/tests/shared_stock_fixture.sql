@@ -80,6 +80,16 @@ with check (
 );
 grant select,insert,update,delete on public.products, public.stock_movements to authenticated;
 
+create table public.customers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null
+);
+alter table public.customers enable row level security;
+create policy "Users read own customers" on public.customers for select to authenticated
+using (user_id = (select auth.uid()));
+grant select on public.customers to authenticated;
+
 create table public.invoices (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
