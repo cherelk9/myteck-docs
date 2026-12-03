@@ -136,6 +136,23 @@ after update of total on public.company_sales
 for each row
 when (old.invoice_id is null and new.status = 'completed')
 execute function public.create_invoice_for_company_sale();
+revoke all on function public.create_invoice_for_company_sale() from public, anon, authenticated;
+
+create or replace function public.sync_company_sale_invoice_status()
+returns trigger language plpgsql security definer set search_path = '' as $body$
+begin
+  if new.status = 'cancelled' and new.invoice_id is not null then
+    update public.invoices set status = 'cancelled', updated_at = now() where id = new.invoice_id;
+  end if;
+  return new;
+end
+$body$;
+drop trigger if exists company_sale_invoice_status_sync on public.company_sales;
+create trigger company_sale_invoice_status_sync after update of status on public.company_sales
+for each row when (new.status = 'cancelled' and old.status is distinct from new.status)
+execute function public.sync_company_sale_invoice_status();
+revoke all on function public.sync_company_sale_invoice_status() from public, anon, authenticated;
+
 
 -- Répertoire des fichiers générés. Les objets sont conservés dans le bucket privé user-documents.
 create table if not exists public.generated_files (
