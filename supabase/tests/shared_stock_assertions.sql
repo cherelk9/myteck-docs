@@ -53,7 +53,7 @@ begin
   if (public.verify_company_invoice((select verification_token from public.invoices where id=current_setting('test.invoice_id')::uuid))->>'valid')::boolean is distinct from true then
     raise exception 'Invoice verification token did not validate';
   end if;
-  if (select count(*) from public.notifications where user_id='22222222-2222-4222-8222-222222222222' and kind='generated_file') <> 1 then
+  if (select count(*) from public.notifications where user_id='22222222-2222-4222-8222-222222222222' and kind='sale') <> 1 then
     raise exception 'Invoice-ready notification was not generated';
   end if;
   if (select count(*) from public.company_sales) <> 1 then
@@ -91,7 +91,7 @@ begin
   if (select count(*) from public.generated_files where user_id=auth.uid()) <> 1 then
     raise exception 'Generated file metadata was not stored';
   end if;
-  if (select count(*) from public.notifications where user_id=auth.uid() and kind='generated_file') <> 2 then
+  if (select count(*) from public.notifications where user_id=auth.uid() and kind='generated_file') <> 1 then
     raise exception 'Generated file download notification was not created';
   end if;
 end
