@@ -29,6 +29,8 @@ create unique index if not exists products_company_sku_unique
   where company_id is not null and sku is not null and sku <> '';
 create index if not exists company_memberships_user_active_idx
   on public.company_memberships(user_id, active, company_id);
+create unique index if not exists company_single_owner_idx
+  on public.company_memberships(company_id) where role = 'owner';
 create index if not exists products_company_name_idx
   on public.products(company_id, name)
   where company_id is not null;
@@ -161,6 +163,19 @@ on public.stock_movements for delete to authenticated using (false);
 create policy "Members read their companies"
 on public.companies for select to authenticated
 using (public.is_company_member(id));
+create or replace function public.prevent_company_owner_change()
+returns trigger language plpgsql set search_path = public, pg_temp as $
+begin
+  if new.owner_id is distinct from old.owner_id then
+    raise exception 'Le propriétaire de l’entreprise ne peut pas être modifié';
+  end if;
+  return new;
+end
+$;
+drop trigger if exists companies_owner_immutable on public.companies;
+create trigger companies_owner_immutable before update on public.companies
+for each row execute function public.prevent_company_owner_change();
+
 create policy "Owners update their companies"
 on public.companies for update to authenticated
 using (public.company_role(id) in ('owner','director'))
@@ -239,6 +254,10 @@ begin
   if v_role not in ('owner','director') then raise exception 'Droits insuffisants'; end if;
   if p_role not in ('seller','director') then raise exception 'Rôle invalide'; end if;
   if p_role = 'director' and v_role <> 'owner' then raise exception 'Seul le propriétaire peut nommer un directeur'; end if;
+  if p_user_id = auth.uid() then raise exception 'Vous ne pouvez pas modifier votre propre rôle'; end if;
+  if exists (select 1 from public.company_memberships m where m.company_id=p_company_id and m.user_id=p_user_id and m.role='owner') then
+    raise exception 'Le rôle du propriétaire ne peut pas être modifié';
+  end if;
   if p_user_id is null or not exists (select 1 from auth.users u where u.id = p_user_id) then
     raise exception 'Utilisateur introuvable';
   end if;
@@ -333,6 +352,8 @@ begin
   end loop;
 
   update public.company_sales set total=v_total where id=v_sale_id;
+  insert into public.cash_transactions(user_id,transaction_type,category,description,amount,currency,transaction_date,reference)
+  values (v_user,'income','sale','Vente ' || v_sale_number,v_total,'XAF',current_date,v_sale_number);
   return jsonb_build_object('sale_id',v_sale_id,'sale_number',v_sale_number,'total',v_total,'duplicate',false);
 end
 $$;
@@ -371,6 +392,8 @@ begin
   update public.company_sales
   set status='cancelled',cancelled_at=now(),cancelled_by=auth.uid()
   where id=p_sale_id and status='completed';
+  insert into public.cash_transactions(user_id,transaction_type,category,description,amount,currency,transaction_date,reference)
+  values (auth.uid(),'expense','sale_refund','Annulation ' || v_sale.sale_number,v_sale.total,'XAF',current_date,'ANN-' || v_sale.sale_number);
 end
 $$;
 revoke all on function public.cancel_company_sale(uuid) from public, anon;
