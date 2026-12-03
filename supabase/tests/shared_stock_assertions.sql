@@ -18,7 +18,8 @@ reset role;
 -- Seller B sells two units. A tampered client price must be ignored: DB price is 100.
 set role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
-do $
+select set_config('test.company_id', :'company_id', false);
+do $body$
 begin
   if (select count(*) from storage.objects where bucket_id='company-product-images') <> 1 then
     raise exception 'Company seller cannot read shared product image';
@@ -30,7 +31,7 @@ begin
     null;
   end;
 end
-$;
+$body$;
 select (public.record_company_sale(
   :'company_id',
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":2,"unit_price":1}]'::jsonb,
