@@ -137,6 +137,25 @@ end
 $body$;
 reset role;
 
+-- A non-member cannot cancel a company sale either.
+set role authenticated;
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',false);
+do $body$
+declare v_msg text;
+begin
+  begin
+    perform public.cancel_company_sale(:'sale_id'::uuid);
+    raise exception 'TEST_EXPECTED_NON_MEMBER_CANCEL_DENIAL_NOT_RAISED';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg = 'TEST_EXPECTED_NON_MEMBER_CANCEL_DENIAL_NOT_RAISED' or v_msg <> 'Seul un responsable peut annuler cette vente' then
+      raise exception 'Unexpected non-member cancellation result: %',v_msg;
+    end if;
+  end;
+end
+$body$;
+reset role;
+
 -- Seller C makes a separate sale and cannot see seller B's sale.
 set role authenticated;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
