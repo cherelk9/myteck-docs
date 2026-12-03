@@ -79,7 +79,7 @@ returns text
 language sql
 stable
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
   select m.role
   from public.company_memberships m
@@ -94,7 +94,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
   select exists (
     select 1 from public.company_memberships m
@@ -164,7 +164,7 @@ create policy "Members read their companies"
 on public.companies for select to authenticated
 using (public.is_company_member(id));
 create or replace function public.prevent_company_owner_change()
-returns trigger language plpgsql set search_path = public, pg_temp as $
+returns trigger language plpgsql set search_path = '' as $
 begin
   if new.owner_id is distinct from old.owner_id then
     raise exception 'Le propriétaire de l’entreprise ne peut pas être modifié';
@@ -207,7 +207,7 @@ create or replace function public.create_company_workspace(p_name text)
 returns uuid
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_user uuid := auth.uid();
@@ -246,7 +246,7 @@ create or replace function public.add_company_member(p_company_id uuid, p_user_i
 returns void
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare v_role text;
 begin
@@ -279,7 +279,7 @@ create or replace function public.record_company_sale(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_user uuid := auth.uid();
@@ -365,7 +365,7 @@ create or replace function public.cancel_company_sale(p_sale_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_sale public.company_sales%rowtype;
