@@ -119,6 +119,7 @@ create table public.cash_transactions (
   reference text,
   created_at timestamptz not null default now()
 );
+grant select on public.cash_transactions to authenticated;
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
