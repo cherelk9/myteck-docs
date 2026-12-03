@@ -211,3 +211,25 @@ $$;
 reset role;
 
 select 'PASS: company creation, membership roles, shared stock, server-side prices, idempotency, oversell rollback, seller isolation, director visibility and controlled cancellation' as test_result;
+
+
+do $body$
+begin
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='products_company_name_idx') then
+    raise exception 'Missing shared product lookup index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='company_sales_company_date_idx') then
+    raise exception 'Missing company sales history index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='generated_files_user_date_idx') then
+    raise exception 'Missing generated file history index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='generated_files_expiry_idx') then
+    raise exception 'Missing generated file expiry index';
+  end if;
+  if (select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'Company % product images') < 3 then
+    raise exception 'Expected company product image access policies are missing';
+  end if;
+end
+$body$;
+
