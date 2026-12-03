@@ -106,6 +106,17 @@ create table public.invoice_items (
   line_total numeric not null default 0,
   created_at timestamptz not null default now()
 );
+create table public.cash_transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  transaction_type text not null,
+  category text not null,
+  description text not null,
+  amount numeric not null,
+  transaction_date date not null default current_date,
+  reference text,
+  created_at timestamptz not null default now()
+);
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
