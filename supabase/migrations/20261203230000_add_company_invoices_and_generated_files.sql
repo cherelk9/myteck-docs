@@ -215,8 +215,7 @@ begin
   set paid_amount=p_amount_paid,
       status=case when p_amount_paid >= v_total and v_total > 0 then 'paid'
                   when p_amount_paid > 0 then 'partially_paid' else 'sent' end,
-      notes=concat_ws(E'
-',
+      notes=concat_ws(' ; ',
         'Facture générée automatiquement pour la vente ' || (v_result->>'sale_number'),
         'Client : ' || coalesce(v_name,'Non renseigné'),
         'Téléphone : ' || coalesce(v_phone,'Non renseigné'),
