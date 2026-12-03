@@ -292,7 +292,8 @@ declare
   v_price numeric(14,2);
   v_name text;
   v_line numeric(14,2);
-  v_existing_total numeric(14,2);\n  v_existing_seller uuid;
+  v_existing_total numeric(14,2);
+  v_existing_seller uuid;
 begin
   if v_user is null then raise exception 'Authentification requise'; end if;
   if public.company_role(p_company_id) not in ('owner','director','seller') then
@@ -312,9 +313,12 @@ begin
   returning id into v_sale_id;
 
   if v_sale_id is null then
-    select id,total into v_sale_id,v_existing_total
+    select id,total,seller_id into v_sale_id,v_existing_total,v_existing_seller
     from public.company_sales
     where company_id=p_company_id and idempotency_key=p_idempotency_key;
+    if v_existing_seller is distinct from v_user then
+      raise exception 'Clé de confirmation déjà utilisée';
+    end if;
     return jsonb_build_object('sale_id',v_sale_id,'total',v_existing_total,'duplicate',true);
   end if;
 
@@ -352,8 +356,10 @@ begin
   end loop;
 
   update public.company_sales set total=v_total where id=v_sale_id;
-  insert into public.cash_transactions(user_id,transaction_type,category,description,amount,currency,transaction_date,reference)
-  values (v_user,'income','sale','Vente ' || v_sale_number,v_total,'XAF',current_date,v_sale_number);
+  if v_total > 0 then
+    insert into public.cash_transactions(user_id,transaction_type,category,description,amount,currency,transaction_date,reference)
+    values (v_user,'income','sale','Vente ' || v_sale_number,v_total,'XAF',current_date,v_sale_number);
+  end if;
   return jsonb_build_object('sale_id',v_sale_id,'sale_number',v_sale_number,'total',v_total,'duplicate',false);
 end
 $$;
@@ -392,8 +398,10 @@ begin
   update public.company_sales
   set status='cancelled',cancelled_at=now(),cancelled_by=auth.uid()
   where id=p_sale_id and status='completed';
-  insert into public.cash_transactions(user_id,transaction_type,category,description,amount,currency,transaction_date,reference)
-  values (auth.uid(),'expense','sale_refund','Annulation ' || v_sale.sale_number,v_sale.total,'XAF',current_date,'ANN-' || v_sale.sale_number);
+  if v_sale.total > 0 then
+    insert into public.cash_transactions(user_id,transaction_type,category,description,amount,currency,transaction_date,reference)
+    values (auth.uid(),'expense','sale_refund','Annulation ' || v_sale.sale_number,v_sale.total,'XAF',current_date,'ANN-' || v_sale.sale_number);
+  end if;
 end
 $$;
 revoke all on function public.cancel_company_sale(uuid) from public, anon;
