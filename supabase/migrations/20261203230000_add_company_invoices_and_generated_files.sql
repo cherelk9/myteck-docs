@@ -205,7 +205,8 @@ $$;
 drop trigger if exists generated_file_ready_notification on public.generated_files;
 create trigger generated_file_ready_notification
 after insert on public.generated_files
-for each row execute function public.notify_generated_file_ready();\nrevoke all on function public.notify_generated_file_ready() from public, anon, authenticated;
+for each row execute function public.notify_generated_file_ready();
+revoke all on function public.notify_generated_file_ready() from public, anon, authenticated;
 
 -- Vérification publique limitée : le jeton UUID ne révèle aucune donnée client.
 create or replace function public.verify_company_invoice(p_token uuid)
