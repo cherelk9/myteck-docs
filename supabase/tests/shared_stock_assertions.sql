@@ -159,6 +159,9 @@ begin
   if (select count(*) from public.company_sales) <> 2 then
     raise exception 'Director cannot see all company sales';
   end if;
+  if (select count(*) from public.invoices where document_type='invoice') <> 2 then
+    raise exception 'Director cannot see all company invoices';
+  end if;
 end
 $$;
 select public.cancel_company_sale(:'sale_id'::uuid);
@@ -205,6 +208,9 @@ do $$
 begin
   if (select count(*) from public.company_sales) <> 2 then
     raise exception 'Owner cannot see all company sales';
+  end if;
+  if (select count(*) from public.invoices where document_type='invoice') <> 2 then
+    raise exception 'Owner cannot see all company invoices';
   end if;
 end
 $$;
