@@ -30,6 +30,7 @@ export default function CompanySalesPage() {
   const [productSku, setProductSku] = useState("");
   const [productQty, setProductQty] = useState("0");
   const [productPrice, setProductPrice] = useState("0");
+  const [productImage, setProductImage] = useState<File | null>(null);
   const [selectedProduct, setSelectedProduct] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [cart, setCart] = useState<Array<{ product_id: string; quantity: number }>>([]);
@@ -49,7 +50,7 @@ export default function CompanySalesPage() {
     if (ce || pe || se || me) throw ce || pe || se || me;
     setCompany(c as Company);
     setRole(membership.role);
-    setProducts((p ?? []) as Product[]);
+    const productsWithImages = await Promise.all(((p ?? []) as Product[]).map(async product => {\n      if (!product.image_url) return product;\n      const { data: signed } = await db.storage.from("company-product-images").createSignedUrl(product.image_url, 3600);\n      return { ...product, image_url: signed?.signedUrl ?? null };\n    }));\n    setProducts(productsWithImages);
     setSales((s ?? []) as Sale[]);
     setMembers((m ?? []) as Membership[]);
   }, [db]);
@@ -97,13 +98,24 @@ export default function CompanySalesPage() {
     if (!db || !company || !userId || !canManage) return;
     const qty = Number(productQty), price = Number(productPrice);
     if (!productName.trim() || !Number.isFinite(qty) || qty < 0 || !Number.isFinite(price) || price < 0) { setMessage("Vérifiez le nom, le stock et le prix."); return; }
+    if (productImage && (!["image/jpeg","image/png","image/webp"].includes(productImage.type) || productImage.size > 5 * 1024 * 1024)) {
+      setMessage("L’image doit être au format JPG, PNG ou WebP et ne pas dépasser 5 Mo."); return;
+    }
     setBusy(true); setMessage("");
+    let imagePath: string | null = null;
+    if (productImage) {
+      const extension = productImage.type === "image/png" ? "png" : productImage.type === "image/webp" ? "webp" : "jpg";
+      imagePath = company.id + "/" + userId + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await db.storage.from("company-product-images").upload(imagePath, productImage, { contentType: productImage.type, upsert: false });
+      if (uploadError) { setMessage("Impossible d’envoyer l’image : " + uploadError.message); setBusy(false); return; }
+    }
     const { error } = await db.from("products").insert({
       user_id: userId, company_id: company.id, name: productName.trim(), sku: productSku.trim() || null,
-      quantity: qty, sale_price: price, purchase_price: 0, min_quantity: 0, active: true
+      quantity: qty, sale_price: price, purchase_price: 0, min_quantity: 0, active: true, image_url: imagePath
     });
+    if (error && imagePath) await db.storage.from("company-product-images").remove([imagePath]);
     setMessage(error ? error.message : "Produit ajouté au stock commun.");
-    if (!error) { setProductName(""); setProductSku(""); setProductQty("0"); setProductPrice("0"); await refresh(); }
+    if (!error) { setProductName(""); setProductSku(""); setProductQty("0"); setProductPrice("0"); setProductImage(null); await refresh(); }
     setBusy(false);
   }
 
@@ -210,9 +222,18 @@ export default function CompanySalesPage() {
             <label>Référence<input value={productSku} onChange={e => setProductSku(e.target.value)} /></label>
             <label>Quantité initiale<input type="number" min="0" step="0.001" value={productQty} onChange={e => setProductQty(e.target.value)} required /></label>
             <label>Prix de vente (FCFA)<input type="number" min="0" step="1" value={productPrice} onChange={e => setProductPrice(e.target.value)} required /></label>
+            <label>Photo du produit (facultatif)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setProductImage(e.target.files?.[0] ?? null)} /></label>
             <div className="wide"><button className="studio-primary" disabled={busy}><Plus size={16} /> Ajouter au stock</button></div>
           </form>
         </section>}
+        <section className="studio-card">
+          <div className="studio-card-title"><div><h2>Inventaire partagé</h2><p>Les quantités et photos sont communes à tous les vendeurs.</p></div><Package /></div>
+          <div className="docs-panel">{products.map(p => <div className="doc-row" key={p.id}>
+            {p.image_url ? <img src={p.image_url} alt={p.name} style={{width:48,height:48,objectFit:"cover",borderRadius:10}} /> : <div className="file-icon"><Package size={18} /></div>}
+            <div className="doc-info"><strong>{p.name}</strong><span>{p.sku ?? "Sans référence"} · {money(Number(p.sale_price))}</span></div>
+            <strong>{p.quantity} {p.unit}</strong>
+          </div>)}{products.length === 0 && <p className="empty">Aucun produit dans le stock partagé.</p>}</div>
+        </section>
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Enregistrer une vente</h2><p>Le prix est recalculé côté serveur et le stock est décrémenté dans une transaction atomique.</p></div><ShoppingCart /></div>
           <form className="cv-fields" onSubmit={addToCart}>
