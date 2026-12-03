@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const action = body?.action as Action;
     const text = typeof body?.text === "string" ? body.text.trim() : "";
-    if (!(action in ACTIONS)) return NextResponse.json({ error: "Action IA non reconnue." }, { status: 400 });
+    if (typeof action !== "string" || !(action in ACTIONS)) return NextResponse.json({ error: "Action IA non reconnue." }, { status: 400 });
     if (!text) return NextResponse.json({ error: "Ajoutez un texte ou un brief avant de lancer l’assistant." }, { status: 400 });
     if (text.length > 12000) return NextResponse.json({ error: "Le texte est trop long. Limite actuelle : 12 000 caractères par demande." }, { status: 413 });
 
