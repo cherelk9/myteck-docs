@@ -50,7 +50,12 @@ export default function CompanySalesPage() {
     if (ce || pe || se || me) throw ce || pe || se || me;
     setCompany(c as Company);
     setRole(membership.role);
-    const productsWithImages = await Promise.all(((p ?? []) as Product[]).map(async product => {\n      if (!product.image_url) return product;\n      const { data: signed } = await db.storage.from("company-product-images").createSignedUrl(product.image_url, 3600);\n      return { ...product, image_url: signed?.signedUrl ?? null };\n    }));\n    setProducts(productsWithImages);
+    const productsWithImages = await Promise.all(((p ?? []) as Product[]).map(async product => {
+      if (!product.image_url) return product;
+      const { data: signed } = await db.storage.from("company-product-images").createSignedUrl(product.image_url, 3600);
+      return { ...product, image_url: signed?.signedUrl ?? null };
+    }));
+    setProducts(productsWithImages);
     setSales((s ?? []) as Sale[]);
     setMembers((m ?? []) as Membership[]);
   }, [db]);
