@@ -1,0 +1,57 @@
+name: Shared stock SQL integration tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/shared-stock-sql-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/shared-stock-sql-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: myteck_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d myteck_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Create Supabase-compatible test fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/tests/shared_stock_fixture.sql
+
+      - name: Apply shared stock migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203210000_add_shared_company_stock_and_sales.sql
+
+      - name: Test stock, prices, roles, idempotency and rollback
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/tests/shared_stock_assertions.sql
