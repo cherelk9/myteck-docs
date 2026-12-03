@@ -10,6 +10,14 @@ create unique index if not exists invoices_verification_token_unique
 alter table public.company_sales
   add column if not exists invoice_id uuid references public.invoices(id) on delete set null;
 
+alter table public.company_sales
+  add column if not exists customer_name text,
+  add column if not exists customer_phone text,
+  add column if not exists payment_method text not null default 'cash'
+    check (payment_method in ('cash','mobile_money','bank_transfer','card','other')),
+  add column if not exists payment_reference text,
+  add column if not exists amount_paid numeric(14,2) not null default 0 check (amount_paid >= 0);
+
 create unique index if not exists company_sales_invoice_id_unique
   on public.company_sales(invoice_id)
   where invoice_id is not null;
@@ -153,6 +161,81 @@ for each row when (new.status = 'cancelled' and old.status is distinct from new.
 execute function public.sync_company_sale_invoice_status();
 revoke all on function public.sync_company_sale_invoice_status() from public, anon, authenticated;
 
+
+
+-- Variante de confirmation qui conserve les détails client et le mode de règlement.
+-- L'ancienne RPC à trois paramètres reste disponible pour compatibilité.
+create or replace function public.record_company_sale_v2(
+  p_company_id uuid,
+  p_items jsonb,
+  p_idempotency_key text,
+  p_customer_name text default null,
+  p_customer_phone text default null,
+  p_payment_method text default 'cash',
+  p_payment_reference text default null,
+  p_amount_paid numeric default 0
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $body$
+declare
+  v_result jsonb;
+  v_sale_id uuid;
+  v_total numeric(14,2);
+  v_invoice_id uuid;
+  v_name text := nullif(trim(coalesce(p_customer_name,'')), '');
+  v_phone text := nullif(trim(coalesce(p_customer_phone,'')), '');
+  v_method text := coalesce(p_payment_method,'cash');
+  v_reference text := nullif(trim(coalesce(p_payment_reference,'')), '');
+begin
+  if v_name is not null and length(v_name) > 120 then raise exception 'Nom du client trop long'; end if;
+  if v_phone is not null and length(v_phone) > 40 then raise exception 'Téléphone trop long'; end if;
+  if v_reference is not null and length(v_reference) > 120 then raise exception 'Référence de paiement trop longue'; end if;
+  if v_method not in ('cash','mobile_money','bank_transfer','card','other') then raise exception 'Mode de paiement invalide'; end if;
+  if p_amount_paid is null or p_amount_paid < 0 then raise exception 'Montant encaissé invalide'; end if;
+
+  v_result := public.record_company_sale(p_company_id,p_items,p_idempotency_key);
+  if coalesce((v_result->>'duplicate')::boolean,false) then
+    return v_result;
+  end if;
+
+  v_sale_id := (v_result->>'sale_id')::uuid;
+  v_total := (v_result->>'total')::numeric;
+  if p_amount_paid > v_total then raise exception 'Le montant encaissé dépasse le total de la vente'; end if;
+
+  select invoice_id into v_invoice_id from public.company_sales where id=v_sale_id;
+  update public.company_sales
+  set customer_name=v_name, customer_phone=v_phone, payment_method=v_method,
+      payment_reference=v_reference, amount_paid=p_amount_paid
+  where id=v_sale_id;
+
+  update public.invoices
+  set paid_amount=p_amount_paid,
+      status=case when p_amount_paid >= v_total and v_total > 0 then 'paid'
+                  when p_amount_paid > 0 then 'partially_paid' else 'sent' end,
+      notes=concat_ws(E'
+',
+        'Facture générée automatiquement pour la vente ' || (v_result->>'sale_number'),
+        'Client : ' || coalesce(v_name,'Non renseigné'),
+        'Téléphone : ' || coalesce(v_phone,'Non renseigné'),
+        'Paiement : ' || v_method,
+        case when v_reference is not null then 'Référence : ' || v_reference else null end)
+  where id=v_invoice_id;
+
+  if p_amount_paid > 0 then
+    insert into public.cash_transactions(user_id,transaction_type,category,description,amount,transaction_date,reference)
+    values (auth.uid(),'income','sale','Encaissement vente ' || (v_result->>'sale_number'),
+      p_amount_paid,current_date,v_reference);
+  end if;
+
+  return v_result || jsonb_build_object('paid_amount',p_amount_paid,'invoice_id',v_invoice_id);
+end
+$body$;
+
+revoke all on function public.record_company_sale_v2(uuid,jsonb,text,text,text,text,text,numeric) from public, anon;
+grant execute on function public.record_company_sale_v2(uuid,jsonb,text,text,text,text,text,numeric) to authenticated;
 
 -- Répertoire des fichiers générés. Les objets sont conservés dans le bucket privé user-documents.
 create table if not exists public.generated_files (
