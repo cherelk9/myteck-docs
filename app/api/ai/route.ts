@@ -15,6 +15,34 @@ type Action = keyof typeof ACTIONS;
 const MAX_BODY_BYTES = 48_000;
 const MAX_TEXT_LENGTH = 12_000;
 
+async function readLimitedBody(request: Request, limit: number): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, {
     status,
@@ -28,14 +56,14 @@ export async function POST(request: Request) {
       return jsonError("Format de requête non accepté.", 415);
     }
 
-    const declaredLength = Number(request.headers.get("content-length") || 0);
-    if (declaredLength > MAX_BODY_BYTES) {
-      return jsonError("La requête est trop volumineuse.", 413);
-    }
-
-    const rawBody = await request.text();
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
-      return jsonError("La requête est trop volumineuse.", 413);
+    let rawBody: string;
+    try {
+      rawBody = await readLimitedBody(request, MAX_BODY_BYTES);
+    } catch (error) {
+      if (error instanceof Error && error.message === "BODY_TOO_LARGE") {
+        return jsonError("La requête est trop volumineuse.", 413);
+      }
+      throw error;
     }
 
     let body: unknown;
