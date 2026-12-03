@@ -59,6 +59,57 @@ with check (
 );
 grant select,insert,update,delete on public.products, public.stock_movements to authenticated;
 
+create table public.invoices (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  customer_id uuid,
+  invoice_number text not null,
+  document_type text not null default 'invoice',
+  status text not null default 'draft',
+  issue_date date not null default current_date,
+  due_date date,
+  currency text not null default 'XAF',
+  subtotal numeric not null default 0,
+  tax_total numeric not null default 0,
+  total numeric not null default 0,
+  paid_amount numeric not null default 0,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table public.invoice_items (
+  id uuid primary key default gen_random_uuid(),
+  invoice_id uuid not null references public.invoices(id) on delete cascade,
+  product_id uuid,
+  description text not null,
+  quantity numeric not null default 1,
+  unit_price numeric not null default 0,
+  tax_rate numeric not null default 0,
+  line_total numeric not null default 0,
+  created_at timestamptz not null default now()
+);
+create table public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  message text not null default '',
+  kind text not null default 'info',
+  read_at timestamptz,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+alter table public.invoices enable row level security;
+alter table public.invoice_items enable row level security;
+alter table public.notifications enable row level security;
+create policy "Users manage own invoices" on public.invoices for all to authenticated
+using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "Users manage own invoice items" on public.invoice_items for all to authenticated
+using (exists(select 1 from public.invoices i where i.id=invoice_id and i.user_id=(select auth.uid())))
+with check (exists(select 1 from public.invoices i where i.id=invoice_id and i.user_id=(select auth.uid())));
+create policy "Users read own notifications" on public.notifications for select to authenticated
+using (user_id = (select auth.uid()));
+grant select,insert,update,delete on public.invoices,public.invoice_items,public.notifications to authenticated;
+
 insert into public.products(id,user_id,sku,name,sale_price,quantity)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','SKU-1','Produit test',100,10);
 insert into public.stock_movements(user_id,product_id,movement_type,quantity,unit_cost,reference)
