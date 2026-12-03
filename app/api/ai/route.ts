@@ -87,6 +87,7 @@ export async function POST(request: Request) {
     }
 
     const supabase = createClient(url, key, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false }
     });
     const { data: auth, error: authError } = await supabase.auth.getUser(token);
