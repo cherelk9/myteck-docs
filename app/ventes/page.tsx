@@ -40,6 +40,7 @@ export default function CompanySalesPage() {
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [paymentReference, setPaymentReference] = useState("");
   const [amountPaid, setAmountPaid] = useState("0");
+  const [saleRequestKey, setSaleRequestKey] = useState<string | null>(null);
 
   const loadCompany = useCallback(async (uid: string) => {
     if (!db) return;
@@ -137,7 +138,7 @@ export default function CompanySalesPage() {
     if (!product || !Number.isFinite(qty) || qty <= 0) { setMessage("Choisissez un produit et une quantité valides."); return; }
     const already = cart.filter(x => x.product_id === product.id).reduce((sum, x) => sum + x.quantity, 0);
     if (already + qty > Number(product.quantity)) { setMessage("La quantité demandée dépasse le stock disponible."); return; }
-    setCart(old => [...old, { product_id: product.id, quantity: qty }]);
+    setCart(old => [...old, { product_id: product.id, quantity: qty }]);\n    setSaleRequestKey(null);
     setQuantity("1"); setMessage("");
   }
 
@@ -175,7 +176,7 @@ export default function CompanySalesPage() {
   async function confirmSale() {
     if (!db || !company || !cart.length) return;
     setBusy(true); setMessage("");
-    const idempotencyKey = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "sale-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    const idempotencyKey = saleRequestKey ?? (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "sale-" + Date.now() + "-" + Math.random().toString(36).slice(2));\n    setSaleRequestKey(idempotencyKey);
     const { data, error } = await db.rpc("record_company_sale_v2", {
       p_company_id: company.id, p_items: cart, p_idempotency_key: idempotencyKey,
       p_customer_name: customerName.trim() || null, p_customer_phone: customerPhone.trim() || null,
@@ -186,7 +187,7 @@ export default function CompanySalesPage() {
     else {
       const result = data as { sale_number?: string; total?: number; duplicate?: boolean };
       setMessage((result.duplicate ? "Cette vente avait déjà été confirmée. " : "Vente confirmée. ") + (result.sale_number ?? "") + " — " + money(Number(result.total)));
-      setCart([]); setCustomerName(""); setCustomerPhone(""); setPaymentReference(""); setAmountPaid("0");
+      setCart([]); setCustomerName(""); setCustomerPhone(""); setPaymentReference(""); setAmountPaid("0"); setSaleRequestKey(null);
       await refresh();
     }
     setBusy(false);
@@ -251,17 +252,17 @@ export default function CompanySalesPage() {
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Enregistrer une vente</h2><p>Le prix est recalculé côté serveur et le stock est décrémenté dans une transaction atomique.</p></div><ShoppingCart /></div>
           <form className="cv-fields" onSubmit={addToCart}>
-            <label>Nom du client (facultatif)<input value={customerName} onChange={e => setCustomerName(e.target.value)} maxLength={120} placeholder="Nom du client" /></label>
-            <label>Téléphone du client<input value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} maxLength={40} placeholder="+237…" /></label>
-            <label>Mode de paiement<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="cash">Espèces</option><option value="mobile_money">Mobile Money</option><option value="bank_transfer">Virement bancaire</option><option value="card">Carte bancaire</option><option value="other">Autre</option></select></label>
-            <label>Référence de paiement<input value={paymentReference} onChange={e => setPaymentReference(e.target.value)} maxLength={120} placeholder="Référence facultative" /></label>
-            <label>Montant encaissé (FCFA)<input type="number" min="0" step="1" value={amountPaid} onChange={e => setAmountPaid(e.target.value)} required /></label>
+            <label>Nom du client (facultatif)<input value={customerName} onChange={e => { setCustomerName(e.target.value); setSaleRequestKey(null); }} maxLength={120} placeholder="Nom du client" /></label>
+            <label>Téléphone du client<input value={customerPhone} onChange={e => { setCustomerPhone(e.target.value); setSaleRequestKey(null); }} maxLength={40} placeholder="+237…" /></label>
+            <label>Mode de paiement<select value={paymentMethod} onChange={e => { setPaymentMethod(e.target.value); setSaleRequestKey(null); }}><option value="cash">Espèces</option><option value="mobile_money">Mobile Money</option><option value="bank_transfer">Virement bancaire</option><option value="card">Carte bancaire</option><option value="other">Autre</option></select></label>
+            <label>Référence de paiement<input value={paymentReference} onChange={e => { setPaymentReference(e.target.value); setSaleRequestKey(null); }} maxLength={120} placeholder="Référence facultative" /></label>
+            <label>Montant encaissé (FCFA)<input type="number" min="0" step="1" value={amountPaid} onChange={e => { setAmountPaid(e.target.value); setSaleRequestKey(null); }} required /></label>
             <label>Produit<select value={selectedProduct} onChange={e => setSelectedProduct(e.target.value)} required><option value="">Sélectionner</option>{products.map(p => <option key={p.id} value={p.id}>{p.name} — {p.quantity} {p.unit} disponibles</option>)}</select></label>
             <label>Quantité<input type="number" min="0.001" step="0.001" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
             <div className="wide"><button className="studio-secondary" disabled={!products.length}><Plus size={16} /> Ajouter à la vente</button></div>
           </form>
           <div className="docs-panel">
-            {cart.map((line, index) => { const p = products.find(x => x.id === line.product_id); return <div className="doc-row" key={index}><div className="doc-info"><strong>{p?.name ?? "Produit"}</strong><span>{line.quantity} × {money(Number(p?.sale_price ?? 0))}</span></div><strong>{money(line.quantity * Number(p?.sale_price ?? 0))}</strong><button className="studio-secondary" onClick={() => setCart(old => old.filter((_, i) => i !== index))}>Retirer</button></div>; })}
+            {cart.map((line, index) => { const p = products.find(x => x.id === line.product_id); return <div className="doc-row" key={index}><div className="doc-info"><strong>{p?.name ?? "Produit"}</strong><span>{line.quantity} × {money(Number(p?.sale_price ?? 0))}</span></div><strong>{money(line.quantity * Number(p?.sale_price ?? 0))}</strong><button className="studio-secondary" onClick={() => setCart(old => old.filter((_, i) => i !== index)); setSaleRequestKey(null)}>Retirer</button></div>; })}
             {cart.length === 0 && <p className="empty">Ajoutez un produit pour préparer une vente.</p>}
           </div>
           <div className="section-head"><strong>Total : {money(cartTotal)}</strong><button className="studio-primary" disabled={busy || cart.length === 0} onClick={() => void confirmSale()}>{busy ? "Confirmation…" : "Confirmer la vente"}</button></div>
