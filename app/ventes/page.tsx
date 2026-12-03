@@ -264,7 +264,7 @@ export default function CompanySalesPage() {
             <div className="wide"><button className="studio-secondary" disabled={!products.length}><Plus size={16} /> Ajouter à la vente</button></div>
           </form>
           <div className="docs-panel">
-            {cart.map((line, index) => { const p = products.find(x => x.id === line.product_id); return <div className="doc-row" key={index}><div className="doc-info"><strong>{p?.name ?? "Produit"}</strong><span>{line.quantity} × {money(Number(p?.sale_price ?? 0))}</span></div><strong>{money(line.quantity * Number(p?.sale_price ?? 0))}</strong><button className="studio-secondary" onClick={() => setCart(old => old.filter((_, i) => i !== index)); setSaleRequestKey(null)}>Retirer</button></div>; })}
+            {cart.map((line, index) => { const p = products.find(x => x.id === line.product_id); return <div className="doc-row" key={index}><div className="doc-info"><strong>{p?.name ?? "Produit"}</strong><span>{line.quantity} × {money(Number(p?.sale_price ?? 0))}</span></div><strong>{money(line.quantity * Number(p?.sale_price ?? 0))}</strong><button className="studio-secondary" onClick={() => { setCart(old => old.filter((_, i) => i !== index)); setSaleRequestKey(null); }}>Retirer</button></div>; })}
             {cart.length === 0 && <p className="empty">Ajoutez un produit pour préparer une vente.</p>}
           </div>
           <div className="section-head"><strong>Total : {money(cartTotal)}</strong><button className="studio-primary" disabled={busy || cart.length === 0} onClick={() => void confirmSale()}>{busy ? "Confirmation…" : "Confirmer la vente"}</button></div>
