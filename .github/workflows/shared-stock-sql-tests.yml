@@ -61,6 +61,11 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203240000_refine_invoice_rls_and_performance_indexes.sql
 
+      - name: Apply null-role security fix
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203250000_reject_null_company_roles.sql
+
       - name: Test stock, prices, roles, idempotency and rollback
         env:
           PGPASSWORD: postgres
