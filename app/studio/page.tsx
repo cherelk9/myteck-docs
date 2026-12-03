@@ -226,6 +226,7 @@ export default function StudioPage() {
     <section className="studio-wrap">
       <div className="eyebrow">Outils intelligents</div><h1>Votre espace de création</h1><p className="studio-lead">Traduisez vos textes, préparez un CV professionnel et améliorez vos images depuis un seul espace.</p>
       <nav className="studio-tabs">
+        <button className={tab==="ai"?"selected":""} onClick={()=>setTab("ai")}><WandSparkles size={17}/> Assistant IA</button>
         <button className={tab==="translate"?"selected":""} onClick={()=>setTab("translate")}><Languages size={17}/> Traduction</button>
         <button className={tab==="ocr"?"selected":""} onClick={()=>setTab("ocr")}><ScanText size={17}/> OCR</button>
         <button className={tab==="cv"?"selected":""} onClick={()=>setTab("cv")}><FileText size={17}/> Créateur de CV</button>
