@@ -120,9 +120,9 @@ begin
   insert into public.notifications(user_id, title, message, kind, metadata)
   values (
     new.seller_id,
-    'Facture prête',
-    'La facture ' || new.sale_number || ' est disponible au téléchargement.',
-    'generated_file',
+    'Vente confirmée',
+    'La facture ' || new.sale_number || ' a été créée. Le PDF sera archivé lorsque vous le téléchargerez depuis l’historique des ventes.',
+    'sale',
     jsonb_build_object('invoice_id', v_invoice_id, 'company_sale_id', new.id, 'sale_number', new.sale_number)
   );
 
