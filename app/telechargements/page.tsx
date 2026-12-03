@@ -6,12 +6,14 @@ import { ArrowLeft, Download, FileText, LoaderCircle, RefreshCw, Clock3 } from "
 import { getSupabase } from "@/lib/supabase";
 
 type GeneratedFile = { id: string; file_name: string; storage_bucket: string; storage_path: string; mime_type: string; size_bytes: number; expires_at: string; created_at: string };
+type FileNotice = { id: string; title: string; message: string; metadata: Record<string, unknown> | null; created_at: string };
 
 const sizeLabel = (bytes: number) => bytes < 1024 ? bytes + " o" : bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + " Ko" : (bytes / (1024 * 1024)).toFixed(1) + " Mo";
 
 export default function DownloadsPage() {
   const db = getSupabase();
   const [files, setFiles] = useState<GeneratedFile[]>([]);
+  const [notices, setNotices] = useState<FileNotice[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [message, setMessage] = useState("");
@@ -20,11 +22,13 @@ export default function DownloadsPage() {
     if (!db) { setMessage("Connexion indisponible."); setLoading(false); return; }
     const { data: auth, error: authError } = await db.auth.getUser();
     if (authError || !auth.user) { window.location.replace("/"); return; }
-    const { data, error } = await db.from("generated_files")
-      .select("id,file_name,storage_bucket,storage_path,mime_type,size_bytes,expires_at,created_at")
-      .order("created_at", { ascending: false }).limit(100);
+    const [{ data, error }, { data: noticeData }] = await Promise.all([
+      db.from("generated_files").select("id,file_name,storage_bucket,storage_path,mime_type,size_bytes,expires_at,created_at").order("created_at", { ascending: false }).limit(100),
+      db.from("notifications").select("id,title,message,metadata,created_at").eq("kind", "generated_file").order("created_at", { ascending: false }).limit(50)
+    ]);
     if (error) setMessage("Impossible de charger les fichiers : " + error.message);
     else setFiles((data ?? []) as GeneratedFile[]);
+    setNotices((noticeData ?? []) as FileNotice[]);
     setLoading(false);
   }, [db]);
 
@@ -53,6 +57,19 @@ export default function DownloadsPage() {
       <h1>Centre de téléchargement</h1>
       <p className="studio-lead">Retrouvez les fichiers générés et téléchargez-les directement sur votre appareil. Les fichiers sont conservés pendant 30 jours.</p>
       {message && <p className="studio-message" role="status">{message}</p>}
+      {notices.length > 0 && <section className="studio-card">
+        <div className="studio-card-title"><div><h2>Notifications de fichiers</h2><p>Téléchargez un fichier directement depuis sa notification.</p></div><Clock3 /></div>
+        <div className="docs-panel">{notices.map(notice => {
+          const fileId = typeof notice.metadata?.generated_file_id === "string" ? notice.metadata.generated_file_id : "";
+          const file = files.find(item => item.id === fileId);
+          return <div className="doc-row" key={notice.id}>
+            <div className="file-icon"><FileText size={18} /></div>
+            <div className="doc-info"><strong>{notice.title}</strong><span>{notice.message} · {new Date(notice.created_at).toLocaleString("fr-FR")}</span></div>
+            {file && <button className="studio-primary" disabled={new Date(file.expires_at).getTime() <= Date.now() || busyId === file.id} onClick={() => void downloadFile(file)}><Download size={15} /> Télécharger</button>}
+          </div>;
+        })}</div>
+      </section>}
+
       <section className="studio-card">
         <div className="studio-card-title"><div><h2>Fichiers disponibles</h2><p>{files.length} fichier(s) enregistré(s)</p></div><Download /></div>
         <div className="docs-panel">
