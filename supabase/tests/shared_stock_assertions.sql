@@ -213,7 +213,21 @@ begin
     raise exception 'Owner cannot see all company invoices';
   end if;
 end
-$$;
+$;
+select public.cancel_company_sale(:'sale_c_id'::uuid);
+do $body$
+begin
+  if (select quantity from public.products where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 10 then
+    raise exception 'Second cancellation did not restore the full stock';
+  end if;
+  if (select count(*) from public.cash_transactions where user_id='33333333-3333-4333-8333-333333333333' and category='refund' and amount=50) <> 1 then
+    raise exception 'Paid sale cancellation did not reverse the cash entry';
+  end if;
+  if (select status from public.invoices where id=current_setting('test.sale_c_invoice_id')::uuid) <> 'cancelled' then
+    raise exception 'Paid sale invoice was not cancelled';
+  end if;
+end
+$body$;
 reset role;
 
 select 'PASS: company creation, membership roles, shared stock, server-side prices, idempotency, oversell rollback, seller isolation, director visibility and controlled cancellation' as test_result;
