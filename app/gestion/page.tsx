@@ -36,6 +36,10 @@ export default function GestionPage(){
   const [productMin,setProductMin]=useState("2");
   const [productBuy,setProductBuy]=useState("0");
   const [productSell,setProductSell]=useState("0");
+  const [stockProduct,setStockProduct]=useState("");
+  const [stockType,setStockType]=useState<"purchase"|"sale">("purchase");
+  const [stockQty,setStockQty]=useState("1");
+  const [stockRef,setStockRef]=useState("");
   const [invoiceType,setInvoiceType]=useState<"quote"|"invoice">("invoice");
   const [invoiceCustomer,setInvoiceCustomer]=useState("");
   const [invoiceDescription,setInvoiceDescription]=useState("");
@@ -119,6 +123,29 @@ export default function GestionPage(){
   async function refresh(){if(userId)await load(userId);}
   async function addCustomer(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);const {error}=await db.from("customers").insert({user_id:userId,name:customerName.trim(),phone:customerPhone.trim()||null,email:customerEmail.trim()||null});setMessage(error?.message??"Client enregistré.");if(!error){setCustomerName("");setCustomerPhone("");setCustomerEmail("");await refresh();}setBusy(false);}
   async function addProduct(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);const {error}=await db.from("products").insert({user_id:userId,name:productName.trim(),sku:productSku.trim()||null,quantity:Number(productQty),min_quantity:Number(productMin),purchase_price:Number(productBuy),sale_price:Number(productSell)});setMessage(error?.message??"Produit enregistré.");if(!error){setProductName("");setProductSku("");await refresh();}setBusy(false);}
+  async function moveStock(e:React.FormEvent){
+    e.preventDefault();
+    if(!db||!userId||!stockProduct)return;
+    const product=products.find(p=>p.id===stockProduct);
+    const qty=Number(stockQty);
+    if(!product||!Number.isFinite(qty)||qty<=0){setMessage("Sélectionnez un produit et une quantité valides.");return;}
+    const oldQty=Number(product.quantity);
+    const nextQty=oldQty+(stockType==="purchase"?qty:-qty);
+    if(nextQty<0){setMessage("Stock insuffisant pour enregistrer cette vente.");return;}
+    const unitCost=stockType==="purchase"?Number(product.purchase_price):Number(product.sale_price);
+    setBusy(true);
+    const changed=await db.from("products").update({quantity:nextQty,updated_at:new Date().toISOString()}).eq("id",product.id).eq("user_id",userId);
+    if(changed.error){setMessage(changed.error.message);setBusy(false);return;}
+    const movement=await db.from("stock_movements").insert({user_id:userId,product_id:product.id,movement_type:stockType,quantity:qty,unit_cost:unitCost,reference:stockRef.trim()||null});
+    if(movement.error){
+      await db.from("products").update({quantity:oldQty}).eq("id",product.id).eq("user_id",userId);
+      setMessage("Mouvement non enregistré : "+movement.error.message);
+      setBusy(false);return;
+    }
+    const cashResult=await db.from("cash_transactions").insert({user_id:userId,transaction_type:stockType==="purchase"?"expense":"income",category:stockType==="purchase"?"purchase":"sale",description:(stockType==="purchase"?"Achat de stock — ":"Vente de stock — ")+product.name,amount:qty*unitCost,transaction_date:today(),reference:stockRef.trim()||null});
+    setMessage(cashResult.error?"Stock actualisé ; l’écriture comptable automatique a échoué : "+cashResult.error.message:"Mouvement de stock et écriture comptable enregistrés.");
+    setStockQty("1");setStockRef("");await refresh();setBusy(false);
+  }
   async function createInvoice(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;const amount=Number(invoiceAmount);if(!Number.isFinite(amount)||amount<=0){setMessage("Le montant doit être supérieur à zéro.");return;}setBusy(true);const number=(invoiceType==="quote"?"DEV":"FAC")+"-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+Date.now().toString().slice(-5);const {data,error}=await db.from("invoices").insert({user_id:userId,customer_id:invoiceCustomer||null,invoice_number:number,document_type:invoiceType,status:"sent",due_date:invoiceDue||null,subtotal:amount,tax_total:0,total:amount,paid_amount:0,notes:invoiceDescription}).select("id").single();if(error){setMessage(error.message);setBusy(false);return;}const item=await db.from("invoice_items").insert({invoice_id:data.id,description:invoiceDescription.trim()||"Prestation / produit",quantity:1,unit_price:amount,line_total:amount});if(item.error){setMessage("Document créé, mais sa ligne n’a pas été enregistrée : "+item.error.message);}else{setMessage((invoiceType==="quote"?"Devis":"Facture")+" "+number+" enregistré.");setInvoiceDescription("");setInvoiceAmount("");setInvoiceDue("");await refresh();}setBusy(false);}
   async function recordInvoicePayment(e:React.FormEvent){e.preventDefault();if(!db||!userId||!payInvoice)return;const inv=invoices.find(x=>x.id===payInvoice);const amount=Number(payAmount);if(!inv||amount<=0||amount>Number(inv.total)-Number(inv.paid_amount)){setMessage("Montant invalide : vérifiez le solde restant.");return;}setBusy(true);const {error}=await db.from("invoice_payments").insert({user_id:userId,invoice_id:inv.id,amount,payment_method:"manual"});if(error){setMessage(error.message);setBusy(false);return;}const paid=Number(inv.paid_amount)+amount;const status=paid>=Number(inv.total)?"paid":"partially_paid";const upd=await db.from("invoices").update({paid_amount:paid,status,updated_at:new Date().toISOString()}).eq("id",inv.id).eq("user_id",userId);if(upd.error){setMessage("Règlement enregistré, mais le solde de la facture doit être actualisé : "+upd.error.message);}else{await db.from("cash_transactions").insert({user_id:userId,transaction_type:"income",category:"invoice",description:"Règlement "+inv.invoice_number,amount,transaction_date:today()});setMessage("Règlement manuel enregistré.");setPayAmount("");await refresh();}setBusy(false);}
   async function addDebt(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;const amount=Number(debtAmount);if(amount<=0||!debtDue){setMessage("Indiquez un montant et une date d’échéance valides.");return;}setBusy(true);const {data,error}=await db.from("customer_debts").insert({user_id:userId,customer_name:debtName.trim(),customer_phone:debtPhone.trim()||null,description:debtDescription.trim()||null,total_amount:amount,paid_amount:0,due_date:debtDue,status:"open"}).select("id").single();if(error){setMessage(error.message);setBusy(false);return;}const reminderAt=new Date(debtDue+"T09:00:00+01:00").toISOString();const reminder=await db.from("debt_reminders").insert({user_id:userId,debt_id:data.id,reminder_at:reminderAt});setMessage(reminder.error?"Dette enregistrée, mais rappel non programmé : "+reminder.error.message:"Dette enregistrée. Une alerte sera créée dans Myteck Docs à l’échéance, dès que l’application sera ouverte.");setDebtName("");setDebtPhone("");setDebtDescription("");setDebtAmount("");setDebtDue("");await refresh();setBusy(false);}
@@ -177,6 +204,13 @@ export default function GestionPage(){
           <label>Quantité initiale<input type="number" min="0" step="0.001" value={productQty} onChange={e=>setProductQty(e.target.value)}/></label><label>Seuil d’alerte<input type="number" min="0" step="0.001" value={productMin} onChange={e=>setProductMin(e.target.value)}/></label>
           <label>Prix d’achat (FCFA)<input type="number" min="0" value={productBuy} onChange={e=>setProductBuy(e.target.value)}/></label><label>Prix de vente (FCFA)<input type="number" min="0" value={productSell} onChange={e=>setProductSell(e.target.value)}/></label>
           <div className="wide"><button className="studio-primary" disabled={busy}><Plus size={16}/> Ajouter le produit</button></div>
+        </form>
+        <form className="cv-fields" onSubmit={moveStock}>
+          <label>Produit<select value={stockProduct} onChange={e=>setStockProduct(e.target.value)} required><option value="">Choisir un produit</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} — stock {p.quantity}</option>)}</select></label>
+          <label>Opération<select value={stockType} onChange={e=>setStockType(e.target.value as "purchase"|"sale")}><option value="purchase">Entrée / achat</option><option value="sale">Sortie / vente</option></select></label>
+          <label>Quantité<input type="number" min="0.001" step="0.001" value={stockQty} onChange={e=>setStockQty(e.target.value)} required/></label>
+          <label>Référence (facultatif)<input value={stockRef} onChange={e=>setStockRef(e.target.value)} placeholder="Bon, reçu…"/></label>
+          <div className="wide"><button className="studio-secondary" disabled={busy||products.length===0}><Plus size={16}/> Enregistrer le mouvement et la caisse</button></div>
         </form>
         <div className="docs-panel">{products.map(p=><div className="doc-row" key={p.id}><div className="doc-info"><strong>{p.name}</strong><span>{p.sku??"Sans référence"} · Achat {money(Number(p.purchase_price))} · Vente {money(Number(p.sale_price))}</span></div><strong>{p.quantity} {p.unit}</strong>{Number(p.quantity)<=Number(p.min_quantity)&&<span className="status">Stock bas</span>}</div>)}{products.length===0&&<p className="empty">Aucun produit enregistré.</p>}</div>
       </section>}
