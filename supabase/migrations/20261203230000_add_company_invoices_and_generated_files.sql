@@ -14,6 +14,52 @@ create unique index if not exists company_sales_invoice_id_unique
   on public.company_sales(invoice_id)
   where invoice_id is not null;
 
+-- Images produits privées, accessibles aux membres de l’entreprise.
+insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
+values ('company-product-images', 'company-product-images', false, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update
+set public = false, file_size_limit = 5242880, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Company members read product images" on storage.objects;
+create policy "Company members read product images"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'company-product-images'
+  and public.company_role((storage.foldername(name))[1]::uuid) in ('owner','director','seller')
+);
+
+drop policy if exists "Company managers upload product images" on storage.objects;
+create policy "Company managers upload product images"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'company-product-images'
+  and (storage.foldername(name))[2] = (select auth.uid())::text
+  and public.company_role((storage.foldername(name))[1]::uuid) in ('owner','director')
+);
+
+drop policy if exists "Company managers update product images" on storage.objects;
+create policy "Company managers update product images"
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'company-product-images'
+  and (storage.foldername(name))[2] = (select auth.uid())::text
+  and public.company_role((storage.foldername(name))[1]::uuid) in ('owner','director')
+)
+with check (
+  bucket_id = 'company-product-images'
+  and (storage.foldername(name))[2] = (select auth.uid())::text
+  and public.company_role((storage.foldername(name))[1]::uuid) in ('owner','director')
+);
+
+drop policy if exists "Company managers delete product images" on storage.objects;
+create policy "Company managers delete product images"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'company-product-images'
+  and (storage.foldername(name))[2] = (select auth.uid())::text
+  and public.company_role((storage.foldername(name))[1]::uuid) in ('owner','director')
+);
+
 -- Les responsables peuvent lire les factures associées aux ventes de leur entreprise.
 drop policy if exists "Company managers read sale invoices" on public.invoices;
 create policy "Company managers read sale invoices"
@@ -159,7 +205,7 @@ $$;
 drop trigger if exists generated_file_ready_notification on public.generated_files;
 create trigger generated_file_ready_notification
 after insert on public.generated_files
-for each row execute function public.notify_generated_file_ready();
+for each row execute function public.notify_generated_file_ready();\nrevoke all on function public.notify_generated_file_ready() from public, anon, authenticated;
 
 -- Vérification publique limitée : le jeton UUID ne révèle aucune donnée client.
 create or replace function public.verify_company_invoice(p_token uuid)
