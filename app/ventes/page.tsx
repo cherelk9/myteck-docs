@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 
 type Company = { id: string; name: string; owner_id: string };
 type Product = { id: string; name: string; sku: string | null; quantity: number; sale_price: number; unit: string; image_url?: string | null };
-type Sale = { id: string; sale_number: string; seller_id: string; total: number; status: string; created_at: string };
+type Sale = { id: string; sale_number: string; seller_id: string; total: number; status: string; created_at: string; invoice_id?: string | null };
 type Membership = { user_id: string; role: "owner" | "director" | "seller"; active: boolean };
 
 const money = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(n) || 0) + " FCFA";
@@ -43,7 +43,7 @@ export default function CompanySalesPage() {
     const [{ data: c, error: ce }, { data: p, error: pe }, { data: s, error: se }, { data: m, error: me }] = await Promise.all([
       db.from("companies").select("id,name,owner_id").eq("id", membership.company_id).single(),
       db.from("products").select("id,name,sku,quantity,sale_price,unit,image_url").eq("company_id", membership.company_id).eq("active", true).order("name"),
-      db.from("company_sales").select("id,sale_number,seller_id,total,status,created_at").eq("company_id", membership.company_id).order("created_at", { ascending: false }).limit(100),
+      db.from("company_sales").select("id,sale_number,seller_id,total,status,created_at,invoice_id").eq("company_id", membership.company_id).order("created_at", { ascending: false }).limit(100),
       db.from("company_memberships").select("user_id,role,active").eq("company_id", membership.company_id).eq("active", true).order("created_at")
     ]);
     if (ce || pe || se || me) throw ce || pe || se || me;
@@ -116,6 +116,37 @@ export default function CompanySalesPage() {
     if (already + qty > Number(product.quantity)) { setMessage("La quantité demandée dépasse le stock disponible."); return; }
     setCart(old => [...old, { product_id: product.id, quantity: qty }]);
     setQuantity("1"); setMessage("");
+  }
+
+  async function downloadInvoice(sale: Sale) {
+    if (!db) return;
+    const { data: session } = await db.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) { setMessage("Votre session a expiré. Reconnectez-vous."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/company-sales/" + sale.id + "/invoice", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token }
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({})) as { error?: string };
+        setMessage(payload.error ?? "La facture n'a pas pu être téléchargée.");
+      } else {
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "Facture-" + sale.sale_number + ".pdf";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        setMessage("Facture téléchargée et enregistrée dans le centre de téléchargement.");
+      }
+    } catch {
+      setMessage("Connexion interrompue pendant le téléchargement de la facture.");
+    } finally { setBusy(false); }
   }
 
   async function confirmSale() {
@@ -197,7 +228,7 @@ export default function CompanySalesPage() {
         </section>
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Historique des ventes</h2><p>Un vendeur ne voit que ses ventes ; les responsables voient toute l’entreprise.</p></div><RefreshCw /></div>
-          <div className="docs-panel">{sales.map(s => <div className="doc-row" key={s.id}><div className="doc-info"><strong>{s.sale_number}</strong><span>{new Date(s.created_at).toLocaleString("fr-FR")} · {s.seller_id === userId ? "Votre vente" : "Vente d’un membre"}</span></div><strong>{money(Number(s.total))}</strong><span className="status">{s.status === "completed" ? "Confirmée" : "Annulée"}</span></div>)}{sales.length === 0 && <p className="empty">Aucune vente enregistrée.</p>}</div>
+          <div className="docs-panel">{sales.map(s => <div className="doc-row" key={s.id}><div className="doc-info"><strong>{s.sale_number}</strong><span>{new Date(s.created_at).toLocaleString("fr-FR")} · {s.seller_id === userId ? "Votre vente" : "Vente d’un membre"}</span></div><strong>{money(Number(s.total))}</strong><span className="status">{s.status === "completed" ? "Confirmée" : "Annulée"}</span>{s.status === "completed" && <button className="studio-secondary" disabled={busy || !s.invoice_id} onClick={() => void downloadInvoice(s)}><Download size={15} /> Facture PDF</button>}</div>)}{sales.length === 0 && <p className="empty">Aucune vente enregistrée.</p>}</div>
         </section>
       </>}
     </section>
