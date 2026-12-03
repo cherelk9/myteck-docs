@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw, ScanText } from "lucide-react";
 declare global { interface Window { pdfjsLib?: any; Tesseract?: any; } }
 
-type Tab = "translate" | "cv" | "image";
+type Tab = "translate" | "ocr" | "cv" | "image";
 const LANGS = [{v:"fr",n:"Français"},{v:"en",n:"Anglais"},{v:"es",n:"Espagnol"},{v:"de",n:"Allemand"},{v:"pt",n:"Portugais"},{v:"zh",n:"Chinois"}];
 
 export default function StudioPage() {
@@ -14,6 +14,9 @@ export default function StudioPage() {
   const [target,setTarget] = useState("en");
   const [input,setInput] = useState("");
   const [translated,setTranslated] = useState("");
+  const [ocrText,setOcrText] = useState("");
+  const [ocrBusy,setOcrBusy] = useState(false);
+  const [ocrFileName,setOcrFileName] = useState("");
   const [translating,setTranslating] = useState(false);
   const [message,setMessage] = useState("");
   const [pdfBusy,setPdfBusy] = useState(false);
@@ -37,6 +40,7 @@ export default function StudioPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const translatePdfRef = useRef<HTMLInputElement>(null);
   const cvPdfRef = useRef<HTMLInputElement>(null);
+  const ocrImageRef = useRef<HTMLInputElement>(null);
 
   async function translateContent(content:string) {
     if (!content.trim()) throw new Error("Le document ne contient aucun texte exploitable.");
@@ -136,6 +140,33 @@ export default function StudioPage() {
     finally{setPdfBusy(false);setPdfProgress("");}
   }
 
+  async function handleImageOcr(file?:File) {
+    if(!file)return;
+    if(!file.type.startsWith("image/")){setMessage("Choisissez une image JPG, PNG ou WebP.");return;}
+    setOcrBusy(true);setMessage("");setOcrFileName(file.name);
+    let worker:any=null;
+    try{
+      await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+      if(!window.Tesseract)throw new Error("Le module OCR n’a pas pu démarrer.");
+      worker=await window.Tesseract.createWorker("fra+eng");
+      const result=await worker.recognize(file);
+      setOcrText(result.data.text||"");
+      setMessage(result.data.text?.trim()?"Texte extrait. Relisez-le et corrigez les éventuelles erreurs de reconnaissance.":"Aucun texte lisible n’a été détecté.");
+    }catch(error){setMessage(error instanceof Error?error.message:"La reconnaissance OCR a échoué.");}
+    finally{if(worker)await worker.terminate();setOcrBusy(false);}
+  }
+  function downloadOcrText(){
+    const blob=new Blob([ocrText],{type:"text/plain;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="myteck-ocr-"+(ocrFileName.replace(/\.[^.]+$/,"")||"document")+".txt";a.click();URL.revokeObjectURL(url);
+  }
+  function printTranslation(){
+    const w=window.open("","_blank");
+    if(!w){setMessage("Autorisez les fenêtres contextuelles pour exporter la traduction.");return;}
+    w.opener=null;
+    w.document.write("<!doctype html><html lang='fr'><meta charset='utf-8'><title>Traduction Myteck Docs</title><style>body{font:14px/1.7 Arial,sans-serif;color:#17233b;margin:35px}h1{font-size:20px;color:#10264d}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 Arial,sans-serif}@media print{body{margin:18mm}}</style><body><h1>Traduction — Myteck Docs</h1><pre>"+escapeHtml(translated)+"</pre><script>window.onload=()=>window.print()</script></body></html>");
+    w.document.close();
+  }
+
   function downloadText() {
     const blob = new Blob([translated],{type:"text/plain;charset=utf-8"});
     const url = URL.createObjectURL(blob); const a = document.createElement("a");
@@ -172,6 +203,7 @@ export default function StudioPage() {
       <div className="eyebrow">Outils intelligents</div><h1>Votre espace de création</h1><p className="studio-lead">Traduisez vos textes, préparez un CV professionnel et améliorez vos images depuis un seul espace.</p>
       <nav className="studio-tabs">
         <button className={tab==="translate"?"selected":""} onClick={()=>setTab("translate")}><Languages size={17}/> Traduction</button>
+        <button className={tab==="ocr"?"selected":""} onClick={()=>setTab("ocr")}><ScanText size={17}/> OCR</button>
         <button className={tab==="cv"?"selected":""} onClick={()=>setTab("cv")}><FileText size={17}/> Créateur de CV</button>
         <button className={tab==="image"?"selected":""} onClick={()=>setTab("image")}><ImageIcon size={17}/> Retouche d’image</button>
       </nav>
@@ -182,8 +214,17 @@ export default function StudioPage() {
         <div className="pdf-import-row"><button className="studio-upload" onClick={()=>translatePdfRef.current?.click()} disabled={pdfBusy}><Upload size={17}/> Importer un PDF à traduire</button>{translationPdfName&&<span className="pdf-file-name">{translationPdfName}</span>}</div>
         {pdfBusy&&<p className="pdf-progress" role="status"><LoaderCircle className="spin" size={15}/> {pdfProgress||"Traitement du PDF…"}</p>}
         <div className="studio-columns"><label>Texte original<textarea value={input} onChange={e=>setInput(e.target.value)} placeholder="Collez ici le texte à traduire…" rows={12}/></label><label>Résultat traduit<textarea value={translated} onChange={e=>setTranslated(e.target.value)} placeholder="La traduction apparaîtra ici…" rows={12}/></label></div>
-        <div className="studio-actions"><button className="studio-primary" onClick={()=>void translateText()} disabled={translating||pdfBusy}>{translating?<LoaderCircle className="spin" size={16}/>:<WandSparkles size={16}/>} {translating?"Traduction…":"Traduire gratuitement"}</button><button className="studio-secondary" onClick={downloadText} disabled={!translated}><Download size={16}/> Télécharger le texte</button></div>
-        <p className="studio-hint">Les PDF sont lus page par page. Les pages scannées sont traitées par OCR dans le navigateur. Le service de traduction tiers peut toutefois appliquer ses propres quotas ou interrompre les très longs documents ; le résultat peut nécessiter une reprise et une relecture. Ne transmettez pas de données confidentielles.</p>
+        <div className="studio-actions"><button className="studio-primary" onClick={()=>void translateText()} disabled={translating||pdfBusy}>{translating?<LoaderCircle className="spin" size={16}/>:<WandSparkles size={16}/>} {translating?"Traduction…":"Traduire gratuitement"}</button><button className="studio-secondary" onClick={downloadText} disabled={!translated}><Download size={16}/> Télécharger le texte</button><button className="studio-secondary" onClick={printTranslation} disabled={!translated}><Printer size={16}/> Exporter en PDF</button></div>
+        <p className="studio-hint">Les PDF sont lus page par page et les pages scannées sont traitées par OCR dans le navigateur. Le texte extrait est traduit puis peut être exporté en PDF ; la mise en page originale du PDF source n’est pas reproduite à l’identique. Le service gratuit tiers peut appliquer des quotas. Ne transmettez pas de données confidentielles.</p>
+      </section>}
+      {tab==="ocr" && <section className="studio-card">
+        <div className="studio-card-title"><div><h2>Reconnaissance de texte (OCR)</h2><p>Extrayez le texte d’une photo ou d’un document numérisé directement dans votre navigateur.</p></div><ScanText size={22}/></div>
+        <input ref={ocrImageRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>void handleImageOcr(e.target.files?.[0])}/>
+        <div className="pdf-import-row"><button className="studio-upload" onClick={()=>ocrImageRef.current?.click()} disabled={ocrBusy}><Upload size={17}/> Scanner une image</button>{ocrFileName&&<span className="pdf-file-name">{ocrFileName}</span>}</div>
+        {ocrBusy&&<p className="pdf-progress" role="status"><LoaderCircle className="spin" size={15}/> Reconnaissance du texte en cours…</p>}
+        <label className="studio-columns" style={{display:"block"}}>Texte reconnu<textarea rows={14} value={ocrText} onChange={e=>setOcrText(e.target.value)} placeholder="Le texte extrait apparaîtra ici. Vous pourrez le corriger avant de le réutiliser."/></label>
+        <div className="studio-actions"><button className="studio-primary" onClick={downloadOcrText} disabled={!ocrText.trim()}><Download size={16}/> Télécharger le texte</button><button className="studio-secondary" onClick={()=>{setOcrText("");setOcrFileName("");}} disabled={!ocrText&&!ocrFileName}><RotateCcw size={16}/> Réinitialiser</button></div>
+        <p className="studio-hint">La reconnaissance fonctionne avec le français et l’anglais. La qualité dépend de la netteté, de l’éclairage et de l’orientation de l’image. Les images sont traitées dans le navigateur.</p>
       </section>}
       {tab==="cv" && <section className="studio-card">
         <div className="studio-card-title"><div><h2>Créer un CV professionnel</h2><p>Renseignez vos informations pour produire un CV structuré et prêt à imprimer en PDF.</p></div><FileText size={22}/></div>
