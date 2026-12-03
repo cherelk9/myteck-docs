@@ -3,7 +3,7 @@
 -- Owner creates the company and migrates their existing personal stock.
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-select public.create_company_workspace('MyTeck SQL test') as company_id \gset company_
+select public.create_company_workspace('MyTeck SQL test') as company_id \gset
 reset role;
 
 -- Owner adds two sellers and one director.
@@ -21,16 +21,16 @@ select (public.record_company_sale(
   :'company_id',
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":2,"unit_price":1}]'::jsonb,
   'seller-b-sale-0001'
-)->>'sale_id') as sale_b \gset sale_
+)->>'sale_id') as sale_id \gset
 select public.record_company_sale(
   :'company_id',
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":2,"unit_price":999999}]'::jsonb,
   'seller-b-sale-0001'
-) as duplicate_result \gset duplicate_
+) as duplicate_result \gset
 select set_config('test.duplicate_result', :'duplicate_result', false);
 select set_config('test.company_id', :'company_id', false);
 select set_config('test.sale_id', :'sale_id', false);
-do $
+do $$
 declare v_msg text;
 begin
   if (current_setting('test.duplicate_result')::jsonb->>'duplicate')::boolean is distinct from true then
