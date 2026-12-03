@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { getSupabase } from "@/lib/supabase";
 import Link from "next/link";
 import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw, ScanText } from "lucide-react";
 declare global { interface Window { pdfjsLib?: any; Tesseract?: any; } }
 
-type Tab = "translate" | "ocr" | "cv" | "image";
+type Tab = "ai" | "translate" | "ocr" | "cv" | "image";
 const LANGS = [{v:"fr",n:"Français"},{v:"en",n:"Anglais"},{v:"es",n:"Espagnol"},{v:"de",n:"Allemand"},{v:"pt",n:"Portugais"},{v:"zh",n:"Chinois"}];
 
 export default function StudioPage() {
@@ -17,6 +18,11 @@ export default function StudioPage() {
   const [ocrText,setOcrText] = useState("");
   const [ocrBusy,setOcrBusy] = useState(false);
   const [ocrFileName,setOcrFileName] = useState("");
+  const [aiAction,setAiAction] = useState<"generate"|"correct"|"summarize"|"reformulate">("generate");
+  const [aiInput,setAiInput] = useState("");
+  const [aiOutput,setAiOutput] = useState("");
+  const [aiConsent,setAiConsent] = useState(false);
+  const [aiBusy,setAiBusy] = useState(false);
   const [translating,setTranslating] = useState(false);
   const [message,setMessage] = useState("");
   const [pdfBusy,setPdfBusy] = useState(false);
@@ -140,6 +146,24 @@ export default function StudioPage() {
     finally{setPdfBusy(false);setPdfProgress("");}
   }
 
+  async function runAi(){
+    if(!aiInput.trim()){setMessage("Ajoutez un texte ou un brief pour l’assistant IA.");return;}
+    if(!aiConsent){setMessage("Confirmez d’abord l’envoi de votre texte au service IA externe.");return;}
+    const supabase=getSupabase();
+    if(!supabase){setMessage("Connexion à Myteck Docs indisponible.");return;}
+    setAiBusy(true);setMessage("");
+    try{
+      const {data}=await supabase.auth.getSession();
+      const token=data.session?.access_token;
+      if(!token)throw new Error("Votre session a expiré. Reconnectez-vous.");
+      const response=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({action:aiAction,text:aiInput})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Le service IA est indisponible.");
+      setAiOutput(result.result||"");
+      setMessage("Traitement IA terminé. Relisez le résultat avant de l’utiliser.");
+    }catch(error){setMessage(error instanceof Error?error.message:"Le traitement IA a échoué.");}
+    finally{setAiBusy(false);}
+  }
   async function handleImageOcr(file?:File) {
     if(!file)return;
     if(!file.type.startsWith("image/")){setMessage("Choisissez une image JPG, PNG ou WebP.");return;}
@@ -207,6 +231,14 @@ export default function StudioPage() {
         <button className={tab==="cv"?"selected":""} onClick={()=>setTab("cv")}><FileText size={17}/> Créateur de CV</button>
         <button className={tab==="image"?"selected":""} onClick={()=>setTab("image")}><ImageIcon size={17}/> Retouche d’image</button>
       </nav>
+      {tab==="ai" && <section className="studio-card">
+        <div className="studio-card-title"><div><h2>Assistant de rédaction IA</h2><p>Créez, corrigez, résumez ou reformulez vos textes.</p></div><WandSparkles size={22}/></div>
+        <div className="language-row"><label>Action<select value={aiAction} onChange={e=>setAiAction(e.target.value as "generate"|"correct"|"summarize"|"reformulate")}><option value="generate">Générer un texte à partir d’un brief</option><option value="correct">Corriger un texte</option><option value="summarize">Résumer un texte</option><option value="reformulate">Reformuler un texte</option></select></label></div>
+        <div className="studio-columns"><label>{aiAction==="generate"?"Votre brief / les idées à développer":"Texte à traiter"}<textarea rows={12} value={aiInput} onChange={e=>setAiInput(e.target.value)} placeholder={aiAction==="generate"?"Ex. Rédige une lettre de demande de stage en informatique…":"Collez ou saisissez votre texte ici…"} /></label><label>Résultat de l’assistant<textarea rows={12} value={aiOutput} onChange={e=>setAiOutput(e.target.value)} placeholder="Le résultat apparaîtra ici. Vous pourrez le modifier."/></label></div>
+        <label className="ai-consent"><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/> J’accepte l’envoi du texte saisi à OVHcloud pour son traitement par le modèle IA.</label>
+        <div className="studio-actions"><button className="studio-primary" onClick={()=>void runAi()} disabled={aiBusy||!aiConsent}>{aiBusy?<LoaderCircle className="spin" size={16}/>:<WandSparkles size={16}/>} {aiBusy?"Traitement…":"Lancer l’assistant IA"}</button><button className="studio-secondary" onClick={()=>{setAiInput("");setAiOutput("");}} disabled={aiBusy||(!aiInput&&!aiOutput)}><RotateCcw size={16}/> Effacer</button></div>
+        <p className="studio-hint">Le service gratuit anonyme peut être lent ou limité à environ 2 requêtes par minute et par modèle. Ne transmettez pas de mots de passe, de données bancaires ou d’informations confidentielles. Vérifiez toujours les textes générés.</p>
+      </section>}
       {tab==="translate" && <section className="studio-card">
         <div className="studio-card-title"><div><h2>Traduction multilingue</h2><p>Traduction de texte via un service communautaire gratuit, sans clé API.</p></div><Languages size={22}/></div>
         <div className="language-row"><label>Langue source<select value={source} onChange={e=>setSource(e.target.value)}>{LANGS.map(l=><option key={l.v} value={l.v}>{l.n}</option>)}</select></label><label>Langue cible<select value={target} onChange={e=>setTarget(e.target.value)}>{LANGS.map(l=><option key={l.v} value={l.v}>{l.n}</option>)}</select></label></div>
