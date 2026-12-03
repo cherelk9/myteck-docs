@@ -91,29 +91,30 @@ export default function GestionPage(){
 
   useEffect(()=>{
     if(!db||!userId)return;
+    const supabase=db;
     async function deliverDueReminders(){
       const now=new Date().toISOString();
-      const {data:due}=await db.from("debt_reminders").select("id,debt_id,reminder_at").eq("user_id",userId).eq("status","pending").lte("reminder_at",now);
+      const {data:due}=await supabase.from("debt_reminders").select("id,debt_id,reminder_at").eq("user_id",userId).eq("status","pending").lte("reminder_at",now);
       if(!due?.length)return;
       const ids=due.map((r:any)=>r.debt_id);
-      const {data:records}=await db.from("customer_debts").select("id,customer_name,customer_phone,total_amount,paid_amount,due_date,status").eq("user_id",userId).in("id",ids);
+      const {data:records}=await supabase.from("customer_debts").select("id,customer_name,customer_phone,total_amount,paid_amount,due_date,status").eq("user_id",userId).in("id",ids);
       const byId=new Map((records??[]).map((d:any)=>[d.id,d]));
       for(const reminder of due){
-        const claim=await db.from("debt_reminders").update({status:"notified",notified_at:now}).eq("id",reminder.id).eq("user_id",userId).eq("status","pending").select("id").maybeSingle();
+        const claim=await supabase.from("debt_reminders").update({status:"notified",notified_at:now}).eq("id",reminder.id).eq("user_id",userId).eq("status","pending").select("id").maybeSingle();
         if(!claim.data)continue;
         const debt=byId.get(reminder.debt_id) as any;
         if(!debt){
-          await db.from("debt_reminders").update({status:"pending",notified_at:null}).eq("id",reminder.id).eq("user_id",userId);
+          await supabase.from("debt_reminders").update({status:"pending",notified_at:null}).eq("id",reminder.id).eq("user_id",userId);
           continue;
         }
         if(debt.status==="paid"||debt.status==="cancelled"){
-          await db.from("debt_reminders").update({status:"dismissed"}).eq("id",reminder.id).eq("user_id",userId);
+          await supabase.from("debt_reminders").update({status:"dismissed"}).eq("id",reminder.id).eq("user_id",userId);
           continue;
         }
         const balance=Number(debt.total_amount)-Number(debt.paid_amount);
         const phone=debt.customer_phone?" Téléphone : "+debt.customer_phone+".":" Aucun numéro de téléphone renseigné.";
-        const {error:noticeError}=await db.from("notifications").insert({user_id:userId,title:"Échéance de dette aujourd’hui",message:debt.customer_name+" doit "+money(balance)+"."+phone,kind:"debt_due",metadata:{debt_id:debt.id}});
-        if(noticeError)await db.from("debt_reminders").update({status:"pending",notified_at:null}).eq("id",reminder.id).eq("user_id",userId);
+        const {error:noticeError}=await supabase.from("notifications").insert({user_id:userId,title:"Échéance de dette aujourd’hui",message:debt.customer_name+" doit "+money(balance)+"."+phone,kind:"debt_due",metadata:{debt_id:debt.id}});
+        if(noticeError)await supabase.from("debt_reminders").update({status:"pending",notified_at:null}).eq("id",reminder.id).eq("user_id",userId);
       }
     }
     void deliverDueReminders();
