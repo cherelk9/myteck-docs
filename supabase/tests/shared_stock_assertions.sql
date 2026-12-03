@@ -250,6 +250,22 @@ begin
   if (select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'Company % product images') < 3 then
     raise exception 'Expected company product image access policies are missing';
   end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='companies_owner_id_idx') then
+    raise exception 'Missing company owner index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='company_sale_items_product_idx') then
+    raise exception 'Missing sale item product index';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='generated_files_invoice_idx') then
+    raise exception 'Missing generated file invoice index';
+  end if;
+  if (select count(*) from pg_policies where schemaname='public' and tablename='invoices' and cmd='SELECT') <> 1 then
+    raise exception 'Invoice SELECT policies are not consolidated';
+  end if;
+  if (select count(*) from pg_policies where schemaname='public' and tablename='invoice_items' and cmd='SELECT') <> 1 then
+    raise exception 'Invoice item SELECT policies are not consolidated';
+  end if;
+
 end
 $body$;
 
