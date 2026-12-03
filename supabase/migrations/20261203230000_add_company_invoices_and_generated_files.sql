@@ -1,0 +1,189 @@
+-- MyTeck Docs: factures automatiques et centre de téléchargement.
+-- Migration additive : aucune donnée existante n'est supprimée.
+
+alter table public.invoices
+  add column if not exists verification_token uuid not null default gen_random_uuid();
+
+create unique index if not exists invoices_verification_token_unique
+  on public.invoices(verification_token);
+
+alter table public.company_sales
+  add column if not exists invoice_id uuid references public.invoices(id) on delete set null;
+
+create unique index if not exists company_sales_invoice_id_unique
+  on public.company_sales(invoice_id)
+  where invoice_id is not null;
+
+-- Les responsables peuvent lire les factures associées aux ventes de leur entreprise.
+drop policy if exists "Company managers read sale invoices" on public.invoices;
+create policy "Company managers read sale invoices"
+on public.invoices for select to authenticated
+using (
+  exists (
+    select 1 from public.company_sales s
+    where s.invoice_id = invoices.id
+      and public.company_role(s.company_id) in ('owner','director')
+  )
+);
+
+drop policy if exists "Company managers read sale invoice items" on public.invoice_items;
+create policy "Company managers read sale invoice items"
+on public.invoice_items for select to authenticated
+using (
+  exists (
+    select 1
+    from public.invoices i
+    join public.company_sales s on s.invoice_id = i.id
+    where i.id = invoice_items.invoice_id
+      and public.company_role(s.company_id) in ('owner','director')
+  )
+);
+
+-- Génération automatique d'une facture dès que la vente atomique est finalisée.
+create or replace function public.create_invoice_for_company_sale()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_invoice_id uuid;
+begin
+  if new.status <> 'completed' or new.invoice_id is not null then
+    return new;
+  end if;
+
+  insert into public.invoices(
+    user_id, invoice_number, document_type, status, issue_date, currency,
+    subtotal, tax_total, total, paid_amount, notes
+  )
+  values (
+    new.seller_id, new.sale_number, 'invoice', 'sent', new.created_at::date, 'XAF',
+    new.total, 0, new.total, 0,
+    'Facture générée automatiquement pour la vente ' || new.sale_number
+  )
+  returning id into v_invoice_id;
+
+  insert into public.invoice_items(invoice_id, product_id, description, quantity, unit_price, tax_rate, line_total)
+  select v_invoice_id, si.product_id, si.description, si.quantity, si.unit_price, 0, si.line_total
+  from public.company_sale_items si
+  where si.sale_id = new.id;
+
+  update public.company_sales set invoice_id = v_invoice_id where id = new.id;
+
+  insert into public.notifications(user_id, title, message, kind, metadata)
+  values (
+    new.seller_id,
+    'Facture prête',
+    'La facture ' || new.sale_number || ' est disponible au téléchargement.',
+    'generated_file',
+    jsonb_build_object('invoice_id', v_invoice_id, 'company_sale_id', new.id, 'sale_number', new.sale_number)
+  );
+
+  return new;
+end
+$$;
+
+drop trigger if exists company_sale_invoice_after_total on public.company_sales;
+create trigger company_sale_invoice_after_total
+after update of total on public.company_sales
+for each row
+when (old.invoice_id is null and new.status = 'completed')
+execute function public.create_invoice_for_company_sale();
+
+-- Répertoire des fichiers générés. Les objets sont conservés dans le bucket privé user-documents.
+create table if not exists public.generated_files (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  company_id uuid references public.companies(id) on delete set null,
+  invoice_id uuid references public.invoices(id) on delete set null,
+  file_name text not null check (length(trim(file_name)) between 1 and 240),
+  storage_bucket text not null default 'user-documents',
+  storage_path text not null unique,
+  mime_type text not null,
+  size_bytes bigint not null check (size_bytes >= 0),
+  expires_at timestamptz not null default (now() + interval '30 days'),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists generated_files_user_date_idx
+  on public.generated_files(user_id, created_at desc);
+create index if not exists generated_files_expiry_idx
+  on public.generated_files(expires_at);
+
+alter table public.generated_files enable row level security;
+drop policy if exists "Users read own generated files" on public.generated_files;
+create policy "Users read own generated files"
+on public.generated_files for select to authenticated
+using (user_id = (select auth.uid()));
+drop policy if exists "Users register own generated files" on public.generated_files;
+create policy "Users register own generated files"
+on public.generated_files for insert to authenticated
+with check (
+  user_id = (select auth.uid())
+  and (company_id is null or public.is_company_member(company_id))
+  and storage_bucket = 'user-documents'
+);
+drop policy if exists "Users delete own generated files" on public.generated_files;
+create policy "Users delete own generated files"
+on public.generated_files for delete to authenticated
+using (user_id = (select auth.uid()));
+
+grant select, insert, delete on public.generated_files to authenticated;
+
+-- Une notification est créée automatiquement quand un fichier est enregistré dans le centre.
+create or replace function public.notify_generated_file_ready()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.notifications(user_id, title, message, kind, metadata)
+  values (
+    new.user_id,
+    'Votre fichier est prêt',
+    new.file_name || ' est disponible. Touchez Télécharger pour l’enregistrer sur votre appareil.',
+    'generated_file',
+    jsonb_build_object(
+      'generated_file_id', new.id,
+      'file_name', new.file_name,
+      'mime_type', new.mime_type,
+      'expires_at', new.expires_at
+    )
+  );
+  return new;
+end
+$$;
+
+drop trigger if exists generated_file_ready_notification on public.generated_files;
+create trigger generated_file_ready_notification
+after insert on public.generated_files
+for each row execute function public.notify_generated_file_ready();
+
+-- Vérification publique limitée : le jeton UUID ne révèle aucune donnée client.
+create or replace function public.verify_company_invoice(p_token uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'valid', true,
+    'invoice_number', i.invoice_number,
+    'issue_date', i.issue_date,
+    'total', i.total,
+    'currency', i.currency,
+    'status', i.status,
+    'company', c.name
+  )
+  from public.invoices i
+  join public.company_sales s on s.invoice_id = i.id
+  join public.companies c on c.id = s.company_id
+  where i.verification_token = p_token
+  limit 1
+$$;
+
+revoke all on function public.verify_company_invoice(uuid) from public;
+grant execute on function public.verify_company_invoice(uuid) to anon, authenticated;
