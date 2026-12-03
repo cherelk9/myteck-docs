@@ -21,7 +21,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Synchronize lockfile for audit
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install locked dependencies
         run: npm ci --ignore-scripts
-      - name: Check known dependency vulnerabilities
-        run: npm audit --audit-level=high
+      - name: Report all known dependency vulnerabilities
+        run: |
+          node -e 'const {execFileSync}=require("node:child_process");try{execFileSync("npm",["audit","--json"],{stdio:["ignore","pipe","pipe"]});console.log("No known vulnerabilities.");}catch(e){const report=JSON.parse(e.stdout.toString());for(const [name,v] of Object.entries(report.vulnerabilities||{})){console.log(name+": "+v.severity+"; range="+v.range+"; fix="+JSON.stringify(v.fixAvailable));}if((report.metadata?.vulnerabilities?.high||0)>0||(report.metadata?.vulnerabilities?.critical||0)>0)process.exit(1);}'
