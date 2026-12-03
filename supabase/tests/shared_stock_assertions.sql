@@ -204,7 +204,7 @@ reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-do $$
+do $body$
 begin
   if (select count(*) from public.company_sales) <> 2 then
     raise exception 'Owner cannot see all company sales';
