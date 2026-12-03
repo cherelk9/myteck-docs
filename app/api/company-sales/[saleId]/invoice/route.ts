@@ -72,7 +72,7 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
   if (authError || !auth.user) return jsonError("Session invalide.", 401);
 
   const { data: sale, error: saleError } = await db.from("company_sales")
-    .select("id,sale_number,total,created_at,seller_id,company_id,invoice_id")
+    .select("id,sale_number,total,created_at,seller_id,company_id,invoice_id,customer_name,customer_phone,payment_method,payment_reference,amount_paid")
     .eq("id", saleId).single();
   if (saleError || !sale) return jsonError("Vente introuvable ou accès refusé.", 404);
   if (!sale.invoice_id) return jsonError("La facture de cette vente n'est pas encore disponible. Vérifiez que la migration de facturation est appliquée.", 409);
@@ -90,7 +90,13 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     "FACTURE " + invoice.invoice_number,
     "Entreprise : " + (company?.name ?? "Entreprise"),
     "Date : " + invoice.issue_date,
+    "Client : " + (sale.customer_name || "Non renseigne"),
+    "Telephone : " + (sale.customer_phone || "Non renseigne"),
     "Vendeur : " + sale.seller_id,
+    "Mode de paiement : " + sale.payment_method,
+    "Reference paiement : " + (sale.payment_reference || "Aucune"),
+    "Montant encaisse : " + sale.amount_paid + " FCFA",
+    "Reste a payer : " + (Number(invoice.total) - Number(sale.amount_paid)) + " FCFA",
     "----------------------------------------------",
     ...items.map((item, index) => (index + 1) + ". " + item.description + " | " + item.quantity + " x " + item.unit_price + " = " + item.line_total + " FCFA"),
     "----------------------------------------------",
