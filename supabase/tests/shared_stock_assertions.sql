@@ -27,13 +27,16 @@ select public.record_company_sale(
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":2,"unit_price":999999}]'::jsonb,
   'seller-b-sale-0001'
 ) as duplicate_result \gset duplicate_
-do $$
+select set_config('test.duplicate_result', :'duplicate_result', false);
+select set_config('test.company_id', :'company_id', false);
+select set_config('test.sale_id', :'sale_id', false);
+do $
 declare v_msg text;
 begin
-  if (:'duplicate_result'::jsonb->>'duplicate')::boolean is distinct from true then
+  if (current_setting('test.duplicate_result')::jsonb->>'duplicate')::boolean is distinct from true then
     raise exception 'Idempotent retry was not recognized';
   end if;
-  if (:'duplicate_result'::jsonb->>'total')::numeric <> 200 then
+  if (current_setting('test.duplicate_result')::jsonb->>'total')::numeric <> 200 then
     raise exception 'Sale total did not use the server product price';
   end if;
   if (select count(*) from public.company_sales) <> 1 then
@@ -44,7 +47,7 @@ begin
   end if;
   begin
     perform public.record_company_sale(
-      :'company_id',
+      current_setting('test.company_id')::uuid,
       '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":99}]'::jsonb,
       'seller-b-overstock'
     );
@@ -89,13 +92,13 @@ begin
   end if;
 end
 $$;
-select public.cancel_company_sale(:'sale_sale_b'::uuid);
+select public.cancel_company_sale(:'sale_id'::uuid);
 do $$
 begin
   if (select quantity from public.products where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 9 then
     raise exception 'Cancellation did not restore stock';
   end if;
-  if (select status from public.company_sales where id=:'sale_sale_b'::uuid) <> 'cancelled' then
+  if (select status from public.company_sales where id=current_setting('test.sale_id')::uuid) <> 'cancelled' then
     raise exception 'Sale cancellation status was not recorded';
   end if;
 end
