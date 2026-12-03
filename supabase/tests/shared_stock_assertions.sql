@@ -213,7 +213,7 @@ begin
     raise exception 'Owner cannot see all company invoices';
   end if;
 end
-$;
+$body$;
 select public.cancel_company_sale(:'sale_c_id'::uuid);
 do $body$
 begin
