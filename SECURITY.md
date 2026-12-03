@@ -11,7 +11,7 @@
 
 ## Configuration locale
 
-Copier `.env.example` vers `.env.local`, puis remplacer les valeurs fictives par les variables nécessaires au développement local. Ne pas envoyer `.env.local) sur GitHub.
+Copier `.env.example` vers `.env.local`, puis remplacer les valeurs fictives par les variables nécessaires au développement local. Ne pas envoyer `.env.local` sur GitHub.
 
 ## Contrôles de sécurité attendus
 
