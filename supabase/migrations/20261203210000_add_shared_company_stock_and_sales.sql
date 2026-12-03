@@ -356,10 +356,6 @@ begin
   end loop;
 
   update public.company_sales set total=v_total where id=v_sale_id;
-  if v_total > 0 then
-    insert into public.cash_transactions(user_id,transaction_type,category,description,amount,currency,transaction_date,reference)
-    values (v_user,'income','sale','Vente ' || v_sale_number,v_total,'XAF',current_date,v_sale_number);
-  end if;
   return jsonb_build_object('sale_id',v_sale_id,'sale_number',v_sale_number,'total',v_total,'duplicate',false);
 end
 $$;
@@ -398,10 +394,6 @@ begin
   update public.company_sales
   set status='cancelled',cancelled_at=now(),cancelled_by=auth.uid()
   where id=p_sale_id and status='completed';
-  if v_sale.total > 0 then
-    insert into public.cash_transactions(user_id,transaction_type,category,description,amount,currency,transaction_date,reference)
-    values (auth.uid(),'expense','sale_refund','Annulation ' || v_sale.sale_number,v_sale.total,'XAF',current_date,'ANN-' || v_sale.sale_number);
-  end if;
 end
 $$;
 revoke all on function public.cancel_company_sale(uuid) from public, anon;
