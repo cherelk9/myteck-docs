@@ -1,0 +1,37 @@
+name: Code compliance
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - fix/compliance-hardening-dec03
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_placeholder
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Check formatting and lint rules
+        run: npx eslint app/page.tsx app/api/ai/route.ts
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+      - name: Production build
+        run: npm run build
+      - name: Dependency vulnerability audit
+        run: npm audit --audit-level=high

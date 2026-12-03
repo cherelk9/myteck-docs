@@ -87,6 +87,7 @@ export async function POST(request: Request) {
     }
 
     const supabase = createClient(url, key, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false }
     });
     const { data: auth, error: authError } = await supabase.auth.getUser(token);
@@ -106,6 +107,14 @@ export async function POST(request: Request) {
     }
     if (text.length > MAX_TEXT_LENGTH) {
       return jsonError("Le texte est trop long. Limite actuelle : 12 000 caractères par demande.", 413);
+    }
+
+    const { data: withinLimit, error: limitError } = await supabase.rpc("consume_ai_request_limit");
+    if (limitError) {
+      return jsonError("La protection de quota IA est momentanément indisponible. Réessayez plus tard.", 503);
+    }
+    if (withinLimit !== true) {
+      return jsonError("Limite atteinte : 10 demandes IA par période de 10 minutes. Réessayez plus tard.", 429);
     }
 
     const response = await fetch("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", {

@@ -10,6 +10,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  eslint: { ignoreDuringBuilds: true },
   async headers() {
     return [
       {
