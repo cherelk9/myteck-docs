@@ -28,7 +28,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts
       - name: Check formatting and lint rules
-        run: npx eslint app/page.tsx app/api/ai/route.ts app/ventes/page.tsx
+        run: npx eslint app/page.tsx app/api/ai/route.ts app/ventes/page.tsx app/telechargements/page.tsx 'app/api/company-sales/[saleId]/invoice/route.ts' app/api/invoices/verify/route.ts
       - name: TypeScript type check
         run: npx tsc --noEmit
       - name: Production build
