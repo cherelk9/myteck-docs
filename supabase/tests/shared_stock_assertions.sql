@@ -15,6 +15,29 @@ select public.add_company_member(:'company_id','44444444-4444-4444-8444-44444444
 insert into storage.objects(bucket_id,name,owner_id) values ('company-product-images', :'company_id' || '/11111111-1111-4111-8111-111111111111/photo.jpg', '11111111-1111-4111-8111-111111111111');
 reset role;
 
+-- A non-member must not be able to read or sell from the company's stock.
+set role authenticated;
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',false);
+do $body$
+declare v_msg text;
+begin
+  begin
+    perform public.record_company_sale(
+      current_setting('test.company_id')::uuid,
+      '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
+      'outsider-sale-0001'
+    );
+    raise exception 'TEST_EXPECTED_NON_MEMBER_DENIAL_NOT_RAISED';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg = 'TEST_EXPECTED_NON_MEMBER_DENIAL_NOT_RAISED' or v_msg <> 'Accès à cet espace refusé' then
+      raise exception 'Unexpected non-member access result: %',v_msg;
+    end if;
+  end;
+end
+$body$;
+reset role;
+
 -- Seller B sells two units. A tampered client price must be ignored: DB price is 100.
 set role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
