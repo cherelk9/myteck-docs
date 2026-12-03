@@ -155,6 +155,9 @@ begin
   if (select status from public.company_sales where id=current_setting('test.sale_id')::uuid) <> 'cancelled' then
     raise exception 'Sale cancellation status was not recorded';
   end if;
+  if (select status from public.invoices where id=current_setting('test.invoice_id')::uuid) <> 'cancelled' then
+    raise exception 'Invoice was not cancelled with its sale';
+  end if;
 end
 $$;
 reset role;
