@@ -250,7 +250,7 @@ export default function GestionPage(){
           <label>Montant reçu (FCFA)<input type="number" min="1" value={payAmount} onChange={e=>setPayAmount(e.target.value)} required/></label>
           <div className="wide"><button className="studio-secondary" disabled={busy||!payInvoice}><CheckCircle2 size={16}/> Enregistrer un règlement manuel</button></div>
         </form>
-        <div className="docs-panel">{invoices.map(i=><div className="doc-row" key={i.id}><div className="doc-info"><strong>{i.document_type==="quote"?"Devis":"Facture"} {i.invoice_number}</strong><span>{i.status} · Total {money(Number(i.total))} · Réglé {money(Number(i.paid_amount))}</span></div><button className="studio-secondary" onClick={()=>printInvoice(i)}><Printer size={15}/> PDF / Imprimer</button></div>)}{invoices.length===0&&<p className="empty">Aucun devis ou facture enregistré.</p>}</div>
+        <div className="docs-panel">{invoices.map(i=><div className="doc-row" key={i.id}><div className="doc-info"><strong>{i.document_type==="quote"?"Devis":i.document_type==="receipt"?"Reçu":"Facture"} {i.invoice_number}</strong><span>{i.status} · Total {money(Number(i.total))} · Réglé {money(Number(i.paid_amount))}</span></div><button className="studio-secondary" onClick={()=>printInvoice(i)}><Printer size={15}/> PDF / Imprimer</button></div>)}{invoices.length===0&&<p className="empty">Aucun devis ou facture enregistré.</p>}</div>
       </section>}
       {tab==="debts"&&<section className="studio-card">
         <div className="studio-card-title"><div><h2>Suivi des dettes clients</h2><p>Enregistrez le montant, le numéro à appeler et la date promise.</p></div><BellRing/></div>
