@@ -172,6 +172,14 @@ export default function GestionPage(){
     const product=products.find(p=>p.id===stockProduct);
     const qty=Number(stockQty);
     if(!product||!Number.isFinite(qty)||qty<=0){setMessage("Sélectionnez un produit et une quantité valides.");return;}
+    if(stockType==="sale"){
+      setBusy(true);
+      const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:qty,p_reference:stockRef.trim()||null});
+      if(error){setMessage(error.message);setBusy(false);return;}
+      const result=data as {revenue:number;profit:number;remaining_stock:number};
+      setMessage("Vente enregistrée : "+money(result.revenue)+" de recette · Gain brut : "+money(result.profit)+" · Stock restant : "+result.remaining_stock+".");
+      setStockQty("1");setStockRef("");await refresh();setBusy(false);return;
+    }
     const oldQty=Number(product.quantity);
     const nextQty=oldQty+(stockType==="purchase"?qty:-qty);
     if(nextQty<0){setMessage("Stock insuffisant pour enregistrer cette vente.");return;}
