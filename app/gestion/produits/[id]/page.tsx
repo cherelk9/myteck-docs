@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Package, ShoppingCart, TrendingUp } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { notifyUser } from "@/lib/notifications";
 
 type Product={id:string;name:string;brand:string|null;sku:string|null;category:string|null;unit:string;quantity:number;min_quantity:number;purchase_price:number;sale_price:number;image_url:string|null;company_id:string|null;created_at:string};
 const money=(n:number)=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Number(n)||0)+" FCFA";
@@ -16,7 +17,8 @@ export default function ProductDetailsPage(){
   const [product,setProduct]=useState<Product|null>(null);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
-  const [message,setMessage]=useState("");
+  const [message,setMessageState]=useState("");
+  const setMessage=useCallback((value:string)=>{setMessageState(value);notifyUser(value);},[]);
   const load=useCallback(async()=>{
     if(!db||!params.id)return;
     const {data:userData}=await db.auth.getUser();
@@ -59,7 +61,6 @@ export default function ProductDetailsPage(){
         <div><small>Valeur potentielle du stock au prix de vente</small><strong>{money(product.quantity*product.sale_price)}</strong></div>
       </div>
       {Number(product.quantity)<=Number(product.min_quantity)&&<p className="status">Attention : le stock a atteint ou dépassé son seuil minimum.</p>}
-      {message&&<p role="status" className="studio-notice">{message}</p>}
       <button type="button" className="studio-primary" disabled={busy||Number(product.quantity)<=0} onClick={()=>void sell()}><ShoppingCart size={17}/> Enregistrer une vente</button>
       <p className="studio-muted"><TrendingUp size={15}/> La vente diminue le stock et ajoute automatiquement la recette à la caisse du jour.</p>
     </div>

@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { notifyUser } from "@/lib/notifications";
 import Link from "next/link";
 import NextImage from "next/image";
 import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw, ScanText } from "lucide-react";
@@ -32,7 +33,7 @@ export default function StudioPage() {
   const [aiBusy,setAiBusy] = useState(false);
   const [translating,setTranslating] = useState(false);
   const [translationConsent,setTranslationConsent] = useState(false);
-  const [message,setMessage] = useState("");
+  const setMessage = (message: string) => notifyUser(message);
   const [pdfBusy,setPdfBusy] = useState(false);
   const [pdfProgress,setPdfProgress] = useState("");
   const [translationPdfName,setTranslationPdfName] = useState("");
@@ -207,12 +208,12 @@ export default function StudioPage() {
       if(!fileId)throw new Error("Référence de notification absente.");
       window.dispatchEvent(new CustomEvent("myteck:file-ready",{detail:{id:fileId,fileName,title:"Votre PDF est prêt",message:fileName+" a été exporté avec succès."}}));
       const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-      setMessage(fileName+" a été enregistré dans le centre de notifications.");
+      // La notification globale de fichier a déjà été déclenchée.
     }catch(error){setMessage(error instanceof Error?error.message:"Impossible d’exporter ce PDF.");}
     finally{setPdfBusy(false);}
   }
   function printTranslation(){void exportPdfFile("Traduction-MyTeck-Docs",translated);}
-  function unavailableExport(){window.alert("Cette fonctionnalité n’est pas encore disponible.");}
+  function unavailableExport(){notifyUser("Cette fonctionnalité n’est pas encore disponible.", "info");}
 
   function downloadText() {
     const blob = new Blob([translated],{type:"text/plain;charset=utf-8"});
@@ -325,7 +326,6 @@ export default function StudioPage() {
         <canvas ref={canvasRef} hidden/>
         <p className="studio-hint">Cette première version fournit une retouche locale non destructive. La génération d’images par IA, la suppression d’arrière-plan et la correction générative nécessitent un fournisseur IA.</p>
       </section>}
-      {message && <p className="studio-message" role="status">{message}</p>}
       <p className="studio-footer">Myteck Docs · Les fichiers d’image sont traités localement dans votre navigateur.</p>
     </section>
   </main>;

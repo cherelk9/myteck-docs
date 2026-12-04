@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Download, FileText, LoaderCircle, RefreshCw, Clock3 } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { notifyUser } from "@/lib/notifications";
 
 type GeneratedFile = { id: string; file_name: string; storage_bucket: string; storage_path: string; mime_type: string; size_bytes: number; expires_at: string; created_at: string };
 type FileNotice = { id: string; title: string; message: string; metadata: Record<string, unknown> | null; created_at: string };
@@ -16,7 +17,7 @@ export default function DownloadsPage() {
   const [notices, setNotices] = useState<FileNotice[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
-  const [message, setMessage] = useState("");
+  const setMessage = useCallback((message: string) => notifyUser(message), []);
 
   const load = useCallback(async () => {
     if (!db) { setMessage("Connexion indisponible."); setLoading(false); return; }
@@ -56,7 +57,6 @@ export default function DownloadsPage() {
       <div className="eyebrow">Vos documents générés</div>
       <h1>Centre de téléchargement</h1>
       <p className="studio-lead">Retrouvez les fichiers générés et téléchargez-les directement sur votre appareil. Les fichiers sont conservés pendant 30 jours.</p>
-      {message && <p className="studio-message" role="status">{message}</p>}
       {notices.length > 0 && <section className="studio-card">
         <div className="studio-card-title"><div><h2>Notifications de fichiers</h2><p>Téléchargez un fichier directement depuis sa notification.</p></div><Clock3 /></div>
         <div className="docs-panel">{notices.map(notice => {

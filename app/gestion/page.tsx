@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Users, Package, FileText, Wallet, BellRing, Plus, LoaderCircle, Printer, TrendingUp, TrendingDown, AlertTriangle, Phone, CheckCircle2 } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { notifyUser } from "@/lib/notifications";
 
 type Tab = "overview" | "customers" | "products" | "invoices" | "debts" | "cash";
 type Customer = { id:string; name:string; phone:string|null; email:string|null };
@@ -24,7 +25,7 @@ export default function GestionPage(){
   const [userId,setUserId]=useState("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
-  const [message,setMessage]=useState("");
+  const setMessage = useCallback((message: string) => notifyUser(message, undefined, "Gestion"), []);
   const [customers,setCustomers]=useState<Customer[]>([]);
   const [products,setProducts]=useState<Product[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
@@ -159,7 +160,7 @@ export default function GestionPage(){
       const result=await response.json();
       if(!response.ok)throw new Error(result.error??"La génération du rapport a échoué.");
       if(result.fileId)window.dispatchEvent(new CustomEvent("myteck:file-ready",{detail:{id:result.fileId,fileName:result.fileName,title:"Votre rapport est prêt",message:result.fileName+" a été généré avec succès."}}));
-      setMessage(result.message??"Rapport prêt dans le centre de téléchargement.");
+      setMessage(result.fileId ? "" : (result.message??"Rapport prêt dans le centre de téléchargement."));
     }catch(error){setMessage(error instanceof Error?error.message:"Une erreur est survenue pendant la génération.");}
     finally{setBusy(false);}
   }
@@ -242,7 +243,7 @@ export default function GestionPage(){
     <header className="studio-header"><div style={{display:"flex",gap:14,alignItems:"center",flexWrap:"wrap"}}><Link href="/" className="studio-back"><ArrowLeft size={17}/> Tableau de bord</Link><Link href="/ventes" className="studio-back"><Package size={16}/> Ventes partagées</Link><Link href="/telechargements" className="studio-back"><FileText size={16}/> Téléchargements</Link></div><div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div><span className="studio-pill">Gestion d’activité</span></header>
     <section className="studio-wrap">
       <div className="eyebrow">Gestion de votre activité</div><h1>Votre gestion, au même endroit.</h1><p className="studio-lead">Clients, factures, dettes, stocks et suivi de trésorerie — sans service de paiement connecté.</p>
-      {message&&<p className="studio-message" role="status">{message}</p>}
+
       <nav className="studio-tabs">
         <button className={tab==="overview"?"selected":""} onClick={()=>setTab("overview")}>Vue d’ensemble</button>
         <button className={tab==="customers"?"selected":""} onClick={()=>setTab("customers")}><Users size={16}/> Clients</button>

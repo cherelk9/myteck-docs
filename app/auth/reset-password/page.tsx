@@ -1,12 +1,14 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import {getSupabase} from "@/lib/supabase";
+import {notifyUser} from "@/lib/notifications";
 import {LoaderCircle,LockKeyhole,ArrowRight,AlertCircle} from "lucide-react";
 export default function ResetPasswordPage(){
  const supabase=getSupabase();
  const [ready,setReady]=useState(false),[checking,setChecking]=useState(true);
  const [password,setPassword]=useState(""),[confirm,setConfirm]=useState("");
- const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const [busy,setBusy]=useState(false);
+ const setMessage=useCallback((message:string)=>notifyUser(message),[]);
  const [invalid,setInvalid]=useState(false);
  useEffect(()=>{
   if(!supabase){setMessage("Configuration Supabase indisponible.");setInvalid(true);setChecking(false);return;}
@@ -35,7 +37,6 @@ export default function ResetPasswordPage(){
  return <main className="auth-wrap"><section className="auth-form"><div className="form-card">
   <div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div>
   <div className="eyebrow">Sécurité du compte</div><h2>Réinitialiser le mot de passe</h2><p>Choisissez un nouveau mot de passe pour sécuriser votre compte Myteck Docs.</p>
-  {message&&<div className="notice" role="status">{message}</div>}
   {checking?<p><LoaderCircle className="spin"/> Vérification du lien sécurisé…</p>:ready?
    <form onSubmit={submit}><div className="field"><label htmlFor="new-password">Nouveau mot de passe</label><input id="new-password" type="password" minLength={8} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required/></div>
     <div className="field"><label htmlFor="confirm-password">Confirmer le mot de passe</label><input id="confirm-password" type="password" minLength={8} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} required/></div>
