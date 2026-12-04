@@ -187,13 +187,24 @@ export default function StudioPage() {
     const blob=new Blob([ocrText],{type:"text/plain;charset=utf-8"});
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="myteck-ocr-"+(ocrFileName.replace(/\.[^.]+$/,"")||"document")+".txt";a.click();URL.revokeObjectURL(url);
   }
-  function printTranslation(){
-    const w=window.open("","_blank");
-    if(!w){setMessage("Autorisez les fenêtres contextuelles pour exporter la traduction.");return;}
-    w.opener=null;
-    w.document.write("<!doctype html><html lang='fr'><meta charset='utf-8'><title>Traduction Myteck Docs</title><style>body{font:14px/1.7 Arial,sans-serif;color:#17233b;margin:35px}h1{font-size:20px;color:#10264d}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 Arial,sans-serif}@media print{body{margin:18mm}}</style><body><h1>Traduction — Myteck Docs</h1><pre>"+escapeHtml(translated)+"</pre><script>window.onload=()=>window.print()</script></body></html>");
-    w.document.close();
+  async function exportPdfFile(title:string,content:string){
+    const db=getSupabase();if(!db){setMessage("Service documentaire indisponible.");return;}
+    setPdfBusy(true);setMessage("");
+    try{
+      const {data:session}=await db.auth.getSession(),token=session.session?.access_token;
+      if(!token)throw new Error("Session expirée. Reconnectez-vous.");
+      const response=await fetch("/api/documents/export-pdf",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({title,content})});
+      if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"L’export PDF a échoué.");}
+      const blob=await response.blob(),fileId=response.headers.get("x-generated-file-id"),fileName=response.headers.get("x-generated-file-name")||(title+".pdf");
+      if(!fileId)throw new Error("Référence de notification absente.");
+      window.dispatchEvent(new CustomEvent("myteck:file-ready",{detail:{id:fileId,fileName,title:"Votre PDF est prêt",message:fileName+" a été exporté avec succès."}}));
+      const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      setMessage(fileName+" a été enregistré dans le centre de notifications.");
+    }catch(error){setMessage(error instanceof Error?error.message:"Impossible d’exporter ce PDF.");}
+    finally{setPdfBusy(false);}
   }
+  function printTranslation(){void exportPdfFile("Traduction-MyTeck-Docs",translated);}
+  function unavailableExport(){window.alert("Cette fonctionnalité n’est pas encore disponible.");}
 
   function downloadText() {
     const blob = new Blob([translated],{type:"text/plain;charset=utf-8"});
@@ -201,11 +212,28 @@ export default function StudioPage() {
     a.href=url; a.download="myteck-docs-traduction.txt"; a.click(); URL.revokeObjectURL(url);
   }
 
-  function downloadCv() {
-    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>CV - ${name}</title><style>body{font:14px Arial,sans-serif;color:#18243b;margin:40px;line-height:1.6}h1{color:#10264d;margin-bottom:4px}h2{font-size:16px;color:#2868f4;border-bottom:1px solid #dce4f1;padding-bottom:5px;margin-top:24px}.muted{color:#63718a}.block{white-space:pre-wrap}@media print{body{margin:18mm}}</style></head><body><h1>${escapeHtml(name || "Nom Prénom")}</h1><strong>${escapeHtml(role)}</strong><p class="muted">${escapeHtml(email)} · ${escapeHtml(phone)} · ${escapeHtml(city)}</p><h2>PROFIL</h2><div class="block">${escapeHtml(summary)}</div><h2>COMPÉTENCES</h2><div class="block">${escapeHtml(skills)}</div><h2>EXPÉRIENCES PROFESSIONNELLES</h2><div class="block">${escapeHtml(experience)}</div><h2>FORMATION</h2><div class="block">${escapeHtml(education)}</div></body></html>`;
-    const blob = new Blob([html],{type:"text/html;charset=utf-8"});
-    const url=URL.createObjectURL(blob); const a=document.createElement("a");
-    a.href=url; a.download="CV-"+(name.trim().replace(/\s+/g,"-")||"Myteck")+".html"; a.click(); URL.revokeObjectURL(url);
+  function downloadCv(){
+    const content=[
+      "CURRICULUM VITAE",
+      "Nom : "+(name||"Nom Prénom"),
+      "Poste recherché : "+role,
+      "E-mail : "+email,
+      "Téléphone : "+phone,
+      "Ville : "+city,
+      "",
+      "PROFIL",
+      summary,
+      "",
+      "COMPÉTENCES",
+      skills,
+      "",
+      "EXPÉRIENCES PROFESSIONNELLES",
+      experience,
+      "",
+      "FORMATION",
+      education
+    ].join("\n");
+    void exportPdfFile("CV-"+(name.trim().replace(/\s+/g,"-")||"MyTeck"),content);
   }
   function escapeHtml(value:string) { return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string)); }
 
@@ -279,7 +307,7 @@ export default function StudioPage() {
           <label className="wide">Formation<textarea rows={3} value={education} onChange={e=>setEducation(e.target.value)} placeholder="Diplômes, établissements et années…"/></label>
         </div>
         <section className="cv-preview"><h2>{name || "Nom Prénom"}</h2><strong>{role || "Intitulé du poste recherché"}</strong><p>{email} · {phone} · {city}</p><h3>Profil professionnel</h3><p>{summary || "Votre résumé professionnel apparaîtra ici."}</p><h3>Compétences</h3><p className="cv-preline">{skills || "Vos compétences apparaîtront ici."}</p><h3>Expériences professionnelles</h3><p className="cv-preline">{experience || "Vos expériences apparaîtront ici."}</p><h3>Formation</h3><p className="cv-preline">{education || "Votre formation apparaîtra ici."}</p></section>
-        <div className="studio-actions"><button className="studio-primary" onClick={downloadCv}><Download size={16}/> Télécharger le CV (HTML)</button><button className="studio-secondary" onClick={()=>window.print()}><Printer size={16}/> Imprimer / enregistrer en PDF</button></div>
+        <div className="studio-actions"><button className="studio-primary" onClick={downloadCv} disabled={pdfBusy}><Download size={16}/> Télécharger le CV PDF</button><button className="studio-secondary" onClick={unavailableExport}>Exporter en Word</button></div>
         <p className="studio-hint">Importez un PDF existant : les coordonnées et les rubriques reconnues sont préremplies, puis vérifiez les informations avant de générer le CV. Les PDF scannés sont lus par OCR ; la qualité dépend de la netteté du document.</p>
       </section>}
       {tab==="image" && <section className="studio-card">
