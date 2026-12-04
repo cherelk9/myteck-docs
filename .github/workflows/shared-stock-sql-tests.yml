@@ -66,7 +66,22 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203250000_reject_null_company_roles.sql
 
+      - name: Apply product photos and atomic personal sales migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261204090000_add_personal_product_images_and_sales.sql
+
+      - name: Apply expanded invoice verification migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261204100000_expand_invoice_verification_details.sql
+
       - name: Test stock, prices, roles, idempotency and rollback
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/tests/shared_stock_assertions.sql
+
+      - name: Test personal product sales, margin and ownership
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/tests/personal_product_sales_assertions.sql
