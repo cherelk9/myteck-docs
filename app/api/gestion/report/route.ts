@@ -109,7 +109,7 @@ export async function POST(request: Request) {
     mime_type: "application/pdf",
     size_bytes: pdf.byteLength
   }).select("id").single();
-  if (fileError) {
+  if (fileError || !generatedFile) {
     await db.storage.from("user-documents").remove([storagePath]);
     return fail("Le rapport a ete genere, mais son ajout au centre de telechargement a echoue.", 503);
   }
