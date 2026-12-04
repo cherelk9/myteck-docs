@@ -36,6 +36,11 @@ insert into auth.users(id) values
 ('44444444-4444-4444-8444-444444444444'),
 ('55555555-5555-4555-8555-555555555555');
 
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text
+);
+
 create table public.products (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
