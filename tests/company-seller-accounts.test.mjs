@@ -34,6 +34,8 @@ test("seller sessions are confined to the sales workspace", () => {
   assert.match(guard, /account_type !== "company_seller"/);
   assert.match(guard, /router\.replace\("\/ventes"\)/);
   assert.match(guard, /active/);
+  assert.match(guard, /getSession/);
+  assert.match(guard, /if \(error \|\| !membership/);
   assert.match(layout, /<AccessGuard>\{children\}<\/AccessGuard>/);
 });
 
