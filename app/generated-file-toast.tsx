@@ -16,7 +16,6 @@ export default function GeneratedFileToast() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioRef = useRef<AudioContext | null>(null);
-  const audioReadyRef = useRef(false);
 
   useEffect(() => {
     const unlockAudio = () => {
@@ -25,7 +24,7 @@ export default function GeneratedFileToast() {
       if (!AudioContextConstructor) return;
       try {
         audioRef.current ??= new AudioContextConstructor();
-        void audioRef.current.resume().then(() => { audioReadyRef.current = audioRef.current?.state === "running"; }).catch(() => {});
+        void audioRef.current.resume().catch(() => {});
       } catch {
         // Le son reste facultatif si le navigateur ne prend pas Web Audio en charge.
       }
@@ -63,7 +62,7 @@ export default function GeneratedFileToast() {
       if (closeRef.current) clearTimeout(closeRef.current);
       setItem({ ...detail, kind: detail.kind ?? "file" });
       setLeaving(false);
-      playNotificationSound();
+      void playNotificationSound();
       timerRef.current = setTimeout(() => setLeaving(true), 5600);
       closeRef.current = setTimeout(() => setItem(null), 6200);
     };
