@@ -48,6 +48,10 @@ export default function StudioPage() {
   const [experience,setExperience] = useState("");
   const [education,setEducation] = useState("");
   const [imageUrl,setImageUrl] = useState("");
+  const [imageFile,setImageFile] = useState<File | null>(null);
+  const [imagePrompt,setImagePrompt] = useState("");
+  const [imageAiConsent,setImageAiConsent] = useState(false);
+  const [imageAiBusy,setImageAiBusy] = useState(false);
   const [brightness,setBrightness] = useState(100);
   const [contrast,setContrast] = useState(100);
   const [saturation,setSaturation] = useState(100);
@@ -247,8 +251,60 @@ export default function StudioPage() {
 
   function loadImage(file?:File) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) { setMessage("Choisissez un fichier image."); return; }
-    const url=URL.createObjectURL(file); setImageUrl(url); setMessage("Image chargée. Ajustez les paramètres puis exportez le résultat.");
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type)) { setMessage("Choisissez une image JPG, PNG ou WebP."); return; }
+    if (file.size > 12 * 1024 * 1024) { setMessage("L’image ne doit pas dépasser 12 Mo."); return; }
+    if (imageUrl.startsWith("blob:")) URL.revokeObjectURL(imageUrl);
+    const url=URL.createObjectURL(file); setImageFile(file); setImageUrl(url); if(fileRef.current)fileRef.current.value=""; setMessage("Image chargée. Vous pouvez la retoucher localement ou demander une modification par IA.");
+  }
+  async function prepareImageForAi(file:File):Promise<File> {
+    const sourceUrl=URL.createObjectURL(file);
+    try {
+      const img=new Image();
+      await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new Error("Impossible de lire cette image."));img.src=sourceUrl;});
+      const ratio=Math.min(1,480/Math.max(img.naturalWidth,img.naturalHeight));
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+      const context=canvas.getContext("2d");
+      if(!context)throw new Error("Impossible de préparer l’image pour le modèle IA.");
+      context.drawImage(img,0,0,canvas.width,canvas.height);
+      const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("La préparation de l’image a échoué.")),"image/jpeg",0.88));
+      return new File([blob],"myteck-reference.jpg",{type:"image/jpeg"});
+    } finally { URL.revokeObjectURL(sourceUrl); }
+  }
+  async function runImageAi(action:"generate"|"edit") {
+    if(!imagePrompt.trim()){setMessage("Décrivez l’image souhaitée ou les modifications à apporter.");return;}
+    if(!imageAiConsent){setMessage("Confirmez l’envoi de votre description et, en mode retouche, de l’image à Cloudflare Workers AI.");return;}
+    if(action==="edit"&&!imageFile){setMessage("Importez d’abord une image à retoucher avec l’IA.");return;}
+    const db=getSupabase();
+    if(!db){setMessage("Connexion à MyTeck Docs indisponible.");return;}
+    setImageAiBusy(true);setMessage("");
+    try {
+      const {data:session}=await db.auth.getSession();
+      const token=session.session?.access_token;
+      if(!token)throw new Error("Votre session a expiré. Reconnectez-vous.");
+      const body=new FormData();
+      body.append("action",action);body.append("prompt",imagePrompt.trim());
+      if(action==="edit"&&imageFile)body.append("image",await prepareImageForAi(imageFile));
+      const response=await fetch("https://myteck-image-ai.cherel-ongouda.workers.dev",{method:"POST",headers:{Authorization:"Bearer "+token},body});
+      const result=await response.json().catch(()=>({})) as {image?:string;mimeType?:string;error?:string};
+      if(!response.ok||!result.image)throw new Error(result.error||"La génération d’image n’a pas abouti.");
+      const binary=atob(result.image);
+      const bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+      const blob=new Blob([bytes],{type:result.mimeType||"image/png"});
+      if(imageUrl.startsWith("blob:"))URL.revokeObjectURL(imageUrl);
+      const nextUrl=URL.createObjectURL(blob);
+      setImageUrl(nextUrl);setImageFile(new File([blob],"myteck-image-ia.png",{type:blob.type}));
+      setBrightness(100);setContrast(100);setSaturation(100);
+      setMessage(action==="generate"?"Image générée avec FLUX.2 Klein 4B. Vous pouvez maintenant l’ajuster ou la télécharger.":"Image retouchée par IA. Vous pouvez comparer, ajuster ou télécharger le résultat.");
+    } catch(error) { setMessage(error instanceof Error?error.message:"Le traitement de l’image a échoué."); }
+    finally { setImageAiBusy(false); }
+  }
+  function clearImageEditor() {
+    if(imageUrl.startsWith("blob:"))URL.revokeObjectURL(imageUrl);
+    setImageUrl("");setImageFile(null);setImagePrompt("");setBrightness(100);setContrast(100);setSaturation(100);
+    if(fileRef.current)fileRef.current.value="";
   }
   const imageFilter = useMemo(()=>`brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,[brightness,contrast,saturation]);
   function exportImage() {
@@ -318,13 +374,21 @@ export default function StudioPage() {
         <div className="studio-actions"><button className="studio-primary" onClick={downloadCv} disabled={pdfBusy}><Download size={16}/> Télécharger le CV PDF</button><button className="studio-secondary" onClick={unavailableExport}>Exporter en Word</button></div>
         <p className="studio-hint">Importez un PDF existant : les coordonnées et les rubriques reconnues sont préremplies, puis vérifiez les informations avant de générer le CV. Les PDF scannés sont lus par OCR ; la qualité dépend de la netteté du document.</p>
       </section>}
-      {tab==="image" && <section className="studio-card">
-        <div className="studio-card-title"><div><h2>Retouche d’image</h2><p>Importez une image et ajustez sa luminosité, son contraste et sa saturation directement dans votre navigateur.</p></div><ImageIcon size={22}/></div>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={e=>loadImage(e.target.files?.[0])}/>
-        <button className="studio-upload" onClick={()=>fileRef.current?.click()}><Upload size={18}/> Choisir une image</button>
-        {imageUrl && <><div className="image-editor-preview"><NextImage src={imageUrl} alt="Aperçu de l’image à retoucher" width={900} height={650} unoptimized style={{width:"100%",height:"auto",filter:imageFilter}}/></div><div className="image-controls"><label>Luminosité <strong>{brightness}%</strong><input type="range" min="30" max="180" value={brightness} onChange={e=>setBrightness(Number(e.target.value))}/></label><label>Contraste <strong>{contrast}%</strong><input type="range" min="30" max="180" value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label><label>Saturation <strong>{saturation}%</strong><input type="range" min="0" max="200" value={saturation} onChange={e=>setSaturation(Number(e.target.value))}/></label></div><div className="studio-actions"><button className="studio-primary" onClick={exportImage}><Download size={16}/> Exporter l’image PNG</button><button className="studio-secondary" onClick={()=>{setBrightness(100);setContrast(100);setSaturation(100);}}><RotateCcw size={16}/> Réinitialiser</button></div></>}
+      {tab==="image" && <section className="studio-card image-ai-studio">
+        <div className="studio-card-title"><div><h2>Studio de création et retouche IA</h2><p>Créez une image à partir d’une description ou importez une image pour la transformer avec l’intelligence artificielle.</p></div><ImageIcon size={22}/></div>
+        <div className="image-ai-mode-grid">
+          <div className="image-ai-mode-card"><span className="image-ai-step">01 · GÉNÉRATION</span><h3>Créer une nouvelle image</h3><p>Décrivez une scène, un produit, une affiche ou un visuel. L’IA crée une image originale.</p></div>
+          <div className="image-ai-mode-card"><span className="image-ai-step">02 · RETOUCHE IA</span><h3>Transformer une image existante</h3><p>Importez votre image puis décrivez les changements : décor, ambiance, couleurs, style ou éléments à ajouter.</p></div>
+        </div>
+        <div className="image-ai-prompt-field"><label htmlFor="image-ai-prompt">Votre description ou vos instructions</label><textarea id="image-ai-prompt" rows={4} maxLength={1200} value={imagePrompt} onChange={e=>setImagePrompt(e.target.value)} placeholder="Ex. Crée une photo publicitaire élégante d’un parfum posé sur un socle en pierre claire, lumière douce, fond beige premium…"/></div>
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>loadImage(e.target.files?.[0])}/>
+        <div className="image-ai-upload-row"><button className="studio-upload" onClick={()=>fileRef.current?.click()}><Upload size={17}/> {imageFile?"Changer l’image source":"Importer une image pour la retouche IA"}</button>{imageFile&&<span className="image-ai-file-name">{imageFile.name}</span>}</div>
+        {imageUrl && <><div className="image-editor-preview"><NextImage src={imageUrl} alt="Aperçu de l’image de travail" width={900} height={650} unoptimized style={{width:"100%",height:"auto",filter:imageFilter}}/></div><div className="image-controls"><label>Luminosité <strong>{brightness}%</strong><input type="range" min="30" max="180" value={brightness} onChange={e=>setBrightness(Number(e.target.value))}/></label><label>Contraste <strong>{contrast}%</strong><input type="range" min="30" max="180" value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label><label>Saturation <strong>{saturation}%</strong><input type="range" min="0" max="200" value={saturation} onChange={e=>setSaturation(Number(e.target.value))}/></label></div><div className="studio-actions"><button className="studio-primary" onClick={exportImage}><Download size={16}/> Télécharger le résultat PNG</button><button className="studio-secondary" onClick={()=>{setBrightness(100);setContrast(100);setSaturation(100);}}><RotateCcw size={16}/> Réinitialiser les réglages</button></div></>}
+        <label className="ai-consent"><input type="checkbox" checked={imageAiConsent} onChange={e=>setImageAiConsent(e.target.checked)}/> J’accepte l’envoi de ma description et, si j’en importe une, de mon image à Cloudflare Workers AI pour générer ou retoucher le visuel.</label>
+        <div className="studio-actions image-ai-actions"><button className="studio-primary" onClick={()=>void runImageAi("generate")} disabled={imageAiBusy||!imageAiConsent||!imagePrompt.trim()}>{imageAiBusy?<LoaderCircle className="spin" size={16}/>:<WandSparkles size={16}/>} Générer une image</button><button className="studio-secondary" onClick={()=>void runImageAi("edit")} disabled={imageAiBusy||!imageAiConsent||!imagePrompt.trim()||!imageFile}><WandSparkles size={16}/> Retoucher l’image avec IA</button><button className="studio-secondary" onClick={clearImageEditor} disabled={imageAiBusy}>Effacer l’espace de travail</button></div>
+        {imageAiBusy&&<p className="pdf-progress" role="status"><LoaderCircle className="spin" size={15}/> Le modèle FLUX.2 Klein 4B travaille sur votre image. Cela peut prendre quelques instants…</p>}
         <canvas ref={canvasRef} hidden/>
-        <p className="studio-hint">Cette première version fournit une retouche locale non destructive. La génération d’images par IA, la suppression d’arrière-plan et la correction générative nécessitent un fournisseur IA.</p>
+        <p className="studio-hint">Modèle : FLUX.2 Klein 4B de Black Forest Labs, hébergé par Cloudflare. Le quota Workers AI inclut 10 000 Neurons gratuits par jour ; au-delà, les requêtes sont refusées sur le forfait gratuit. Le service applique aussi une limite de quatre opérations par minute et par compte. Les images envoyées sont traitées par le modèle Cloudflare, pas uniquement dans votre navigateur.</p>
       </section>}
       <p className="studio-footer">Myteck Docs · Les fichiers d’image sont traités localement dans votre navigateur.</p>
     </section>

@@ -36,6 +36,10 @@ export async function POST(request:Request){
       db.from("profiles").select("full_name").eq("id",auth.user.id).maybeSingle()
     ]);
     const kind=invoice.document_type==="quote"?"DEVIS":invoice.document_type==="receipt"?"REÇU":"FACTURE";
+    const formatDate=(value:string|null)=>value?new Date(value+"T12:00:00").toLocaleDateString("fr-FR",{timeZone:"Africa/Douala"}):"Non définie";
+    const statusLabels:Record<string,string>={paid:"Payée",partially_paid:"Partiellement payée",sent:"À régler",draft:"Brouillon",overdue:"En retard",cancelled:"Annulée"};
+    const verifyUrl=new URL("/api/invoices/verify",request.url);
+    verifyUrl.searchParams.set("token",invoice.verification_token);
     fileTitle=(kind==="DEVIS"?"Devis":kind==="REÇU"?"Reçu":"Facture")+"-"+invoice.invoice_number;
     const lines=[
       kind+" "+invoice.invoice_number,
@@ -43,18 +47,18 @@ export async function POST(request:Request){
       "Client : "+(customer?.name||"Client non renseigné"),
       "Téléphone : "+(customer?.phone||"Non renseigné"),
       "Créé par : "+(creator?.full_name||"Utilisateur MyTeck Docs"),
-      "Date d’émission : "+invoice.issue_date,
-      "Échéance : "+(invoice.due_date||"Non définie"),
+      "Date d’émission : "+formatDate(invoice.issue_date),
+      "Échéance : "+formatDate(invoice.due_date),
       "--------------------------------",
       "DÉSIGNATION  |  QTÉ  |  PRIX UNITAIRE  |  TOTAL",
-      ...(items??[]).map((item:{description:string;quantity:number;unit_price:number;line_total:number})=>item.description+"  |  "+item.quantity+"  |  "+money(item.unit_price,invoice.currency)+"  |  "+money(item.line_total,invoice.currency)),
+      ...(items??[]).map((item:{description:string;quantity:number;unit_price:number;line_total:number},index:number)=>(index+1)+". "+item.description+" | "+item.quantity+" x "+new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Number(item.unit_price)||0)+" = "+new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Number(item.line_total)||0)+" "+invoice.currency),
       ...(items?.length?[]:["Détail : "+(invoice.notes||"Prestation / produit")]),
       "--------------------------------",
       "TOTAL : "+money(invoice.total,invoice.currency),
       "Montant réglé : "+money(invoice.paid_amount,invoice.currency),
       "Reste à payer : "+money(Number(invoice.total)-Number(invoice.paid_amount),invoice.currency),
-      "Statut : "+invoice.status,
-      "Lien de verification : myteck-docs.vercel.app/v/"+invoice.verification_token
+      "Statut : "+(statusLabels[invoice.status]||invoice.status),
+      "Lien de verification : "+verifyUrl.toString()
     ];
     pdf=makeInvoicePdf(lines);
   }else{

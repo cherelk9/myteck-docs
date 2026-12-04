@@ -58,3 +58,42 @@ test("quote PDF export authenticates the caller and uses company-scoped invoice 
   assert.match(route, /company_id/);
   assert.match(route, /generated_files/);
 });
+
+test("Gestion uses the company sale transaction for company-owned stock", () => {
+  const page = read("app/gestion/page.tsx");
+  assert.match(page, /async function sellProduct/);
+  assert.match(page, /if\(product\.company_id\)/);
+  assert.match(page, /record_company_sale_v2/);
+  assert.match(page, /record_personal_product_sale/);
+  assert.match(page, /p_idempotency_key:crypto\.randomUUID\(\)/);
+});
+
+test("shared product details use the company sale RPC while personal products keep their own sale path", () => {
+  const page = read("app/gestion/produits/[id]/page.tsx");
+  assert.match(page, /if \(product\.company_id\)/);
+  assert.match(page, /record_company_sale_v2/);
+  assert.match(page, /record_personal_product_sale/);
+  assert.doesNotMatch(page, /eq\("user_id",userData\.user\.id\)/);
+  assert.match(page, /product-detail-grid/);
+});
+
+test("product image picker is cleared after a successful product creation", () => {
+  const page = read("app/ventes/page.tsx");
+  assert.match(page, /productImageRef = useRef/);
+  assert.match(page, /productImageRef\.current\.value = ""/);
+  assert.match(page, /setProductImage\(null\)/);
+  const gestion = read("app/gestion/page.tsx");
+  assert.match(gestion, /productImageRef=useRef/);
+  assert.match(gestion, /productImageRef\.current\.value=""/);
+});
+
+test("image AI worker authenticates users and enforces a hard daily free quota", () => {
+  const worker = read("cloudflare/image-ai-worker.js");
+  assert.match(worker, /auth\/v1\/user/);
+  assert.match(worker, /@cf\/black-forest-labs\/flux-2-klein-4b/);
+  assert.match(worker, /export class ImageQuota/);
+  assert.match(worker, /DAILY_IMAGE_LIMIT = 60/);
+  assert.match(worker, /storage\.transaction/);
+  assert.match(worker, /env\.AI\.run/);
+  assert.match(worker, /ALLOWED_ORIGINS/);
+});

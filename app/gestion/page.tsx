@@ -66,6 +66,7 @@ export default function GestionPage(){
   const [productBuy,setProductBuy]=useState("0");
   const [productSell,setProductSell]=useState("0");
   const [productImage,setProductImage]=useState<File|null>(null);
+  const productImageRef=useRef<HTMLInputElement>(null);
   const [dailyCostOfGoods,setDailyCostOfGoods]=useState(0);
   const [dailyRevenue,setDailyRevenue]=useState(0);
   const [stockProduct,setStockProduct]=useState("");
@@ -189,8 +190,33 @@ export default function GestionPage(){
     finally{setBusy(false);}
   }
   async function addCustomer(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);const {error}=await db.from("customers").insert({user_id:userId,name:customerName.trim(),phone:customerPhone.trim()||null,email:customerEmail.trim()||null});setMessage(error?.message??"Client enregistré.");if(!error){setCustomerName("");setCustomerPhone("");setCustomerEmail("");await refresh();}setBusy(false);}
-  async function addProduct(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);let imagePath:string|null=null;if(productImage){if(!["image/jpeg","image/png","image/webp"].includes(productImage.type)||productImage.size>5*1024*1024){setMessage("Choisissez une image JPG, PNG ou WebP de 5 Mo maximum.");setBusy(false);return;}const ext=productImage.type==="image/png"?"png":productImage.type==="image/webp"?"webp":"jpg";imagePath=userId+"/"+crypto.randomUUID()+"."+ext;const uploaded=await db.storage.from("product-images").upload(imagePath,productImage,{contentType:productImage.type,upsert:false});if(uploaded.error){setMessage("Envoi de l’image impossible : "+uploaded.error.message);setBusy(false);return;}}const {error}=await db.from("products").insert({user_id:userId,name:productName.trim(),brand:productBrand.trim()||null,sku:productSku.trim()||null,quantity:Number(productQty),min_quantity:Number(productMin),purchase_price:Number(productBuy),sale_price:Number(productSell),image_url:imagePath});if(error&&imagePath)await db.storage.from("product-images").remove([imagePath]);setMessage(error?.message??"Produit enregistré.");if(!error){setProductName("");setProductBrand("");setProductSku("");setProductImage(null);await refresh();}setBusy(false);}
-  async function sellProduct(product:Product){if(!db||!userId)return;const raw=window.prompt("Quelle quantité de « "+product.name+" » avez-vous vendue ? Stock disponible : "+product.quantity);if(raw===null)return;const quantity=Number(raw);if(!Number.isFinite(quantity)||quantity<=0){setMessage("Saisissez une quantité valide.");return;}setBusy(true);const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:quantity,p_reference:null});if(error){setMessage(error.message);setBusy(false);return;}const result=data as {revenue:number;cost:number;profit:number;remaining_stock:number};setMessage("Vente enregistrée : "+money(Number(result.revenue))+" de recette. Gain brut estimé : "+money(Number(result.profit))+". Stock restant : "+result.remaining_stock+".");await refresh();setBusy(false);}
+  async function addProduct(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);let imagePath:string|null=null;if(productImage){if(!["image/jpeg","image/png","image/webp"].includes(productImage.type)||productImage.size>5*1024*1024){setMessage("Choisissez une image JPG, PNG ou WebP de 5 Mo maximum.");setBusy(false);return;}const ext=productImage.type==="image/png"?"png":productImage.type==="image/webp"?"webp":"jpg";imagePath=userId+"/"+crypto.randomUUID()+"."+ext;const uploaded=await db.storage.from("product-images").upload(imagePath,productImage,{contentType:productImage.type,upsert:false});if(uploaded.error){setMessage("Envoi de l’image impossible : "+uploaded.error.message);setBusy(false);return;}}const {error}=await db.from("products").insert({user_id:userId,name:productName.trim(),brand:productBrand.trim()||null,sku:productSku.trim()||null,quantity:Number(productQty),min_quantity:Number(productMin),purchase_price:Number(productBuy),sale_price:Number(productSell),image_url:imagePath});if(error&&imagePath)await db.storage.from("product-images").remove([imagePath]);setMessage(error?.message??"Produit enregistré.");if(!error){setProductName("");setProductBrand("");setProductSku("");setProductImage(null);if(productImageRef.current)productImageRef.current.value="";await refresh();}setBusy(false);}
+  async function sellProduct(product:Product){
+    if(!db||!userId)return;
+    const raw=window.prompt("Quelle quantité de « "+product.name+" » avez-vous vendue ? Stock disponible : "+product.quantity);
+    if(raw===null)return;
+    const quantity=Number(raw);
+    if(!Number.isFinite(quantity)||quantity<=0){setMessage("Saisissez une quantité valide.");return;}
+    setBusy(true);
+    if(product.company_id){
+      const {data,error}=await db.rpc("record_company_sale_v2",{
+        p_company_id:product.company_id,
+        p_items:[{product_id:product.id,quantity}],
+        p_idempotency_key:crypto.randomUUID(),
+        p_customer_name:null,p_customer_phone:null,
+        p_payment_method:"cash",p_payment_reference:null,p_amount_paid:0
+      });
+      if(error){setMessage(error.message);setBusy(false);return;}
+      const result=data as {total?:number;sale_number?:string};
+      setMessage("Vente de la boutique enregistrée "+(result.sale_number||"")+" · "+money(Number(result.total||0))+".");
+    }else{
+      const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:quantity,p_reference:null});
+      if(error){setMessage(error.message);setBusy(false);return;}
+      const result=data as {revenue:number;cost:number;profit:number;remaining_stock:number};
+      setMessage("Vente enregistrée : "+money(Number(result.revenue))+" de recette. Gain brut estimé : "+money(Number(result.profit))+". Stock restant : "+result.remaining_stock+".");
+    }
+    await refresh();setBusy(false);
+  }
   async function moveStock(e:React.FormEvent){
     e.preventDefault();
     if(!db||!userId||!stockProduct)return;
@@ -199,10 +225,23 @@ export default function GestionPage(){
     if(!product||!Number.isFinite(qty)||qty<=0){setMessage("Sélectionnez un produit et une quantité valides.");return;}
     if(stockType==="sale"){
       setBusy(true);
-      const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:qty,p_reference:stockRef.trim()||null});
-      if(error){setMessage(error.message);setBusy(false);return;}
-      const result=data as {revenue:number;profit:number;remaining_stock:number};
-      setMessage("Vente enregistrée : "+money(result.revenue)+" de recette · Gain brut : "+money(result.profit)+" · Stock restant : "+result.remaining_stock+".");
+      if(product.company_id){
+        const {data,error}=await db.rpc("record_company_sale_v2",{
+          p_company_id:product.company_id,
+          p_items:[{product_id:product.id,quantity:qty}],
+          p_idempotency_key:crypto.randomUUID(),
+          p_customer_name:null,p_customer_phone:null,
+          p_payment_method:"cash",p_payment_reference:stockRef.trim()||null,p_amount_paid:0
+        });
+        if(error){setMessage(error.message);setBusy(false);return;}
+        const result=data as {total?:number;sale_number?:string};
+        setMessage("Vente de la boutique enregistrée "+(result.sale_number||"")+" · "+money(Number(result.total||0))+".");
+      }else{
+        const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:qty,p_reference:stockRef.trim()||null});
+        if(error){setMessage(error.message);setBusy(false);return;}
+        const result=data as {revenue:number;profit:number;remaining_stock:number};
+        setMessage("Vente enregistrée : "+money(result.revenue)+" de recette · Gain brut : "+money(result.profit)+" · Stock restant : "+result.remaining_stock+".");
+      }
       setStockQty("1");setStockRef("");await refresh();setBusy(false);return;
     }
     const oldQty=Number(product.quantity);
@@ -324,7 +363,7 @@ export default function GestionPage(){
           <label>Nom du produit<input value={productName} onChange={e=>setProductName(e.target.value)} required/></label><label>Marque<input value={productBrand} onChange={e=>setProductBrand(e.target.value)} placeholder="Ex. Nike, Adidas…"/></label><label>Référence / SKU<input value={productSku} onChange={e=>setProductSku(e.target.value)}/></label>
           <label>Quantité initiale<input type="number" min="0" step="0.001" value={productQty} onChange={e=>setProductQty(e.target.value)}/></label><label>Seuil d’alerte<input type="number" min="0" step="0.001" value={productMin} onChange={e=>setProductMin(e.target.value)}/></label>
           <label>Prix d’achat (FCFA)<input type="number" min="0" value={productBuy} onChange={e=>setProductBuy(e.target.value)}/></label><label>Prix de vente (FCFA)<input type="number" min="0" value={productSell} onChange={e=>setProductSell(e.target.value)}/></label>
-          <label className="wide">Photo du produit (JPG, PNG, WebP)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setProductImage(e.target.files?.[0]??null)}/><small>Image privée · 5 Mo maximum.</small></label>
+          <label className="wide">Photo du produit (JPG, PNG, WebP)<input ref={productImageRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setProductImage(e.target.files?.[0]??null)}/><small>Image privée · 5 Mo maximum. Après l’ajout, elle reste attachée au produit et le champ se vide.</small></label>
           <div className="wide"><button className="studio-primary" disabled={busy}><Plus size={16}/> Ajouter le produit</button></div>
         </form>
         <form className="cv-fields" onSubmit={moveStock}>

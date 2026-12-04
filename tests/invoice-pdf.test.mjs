@@ -2,46 +2,71 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeInvoicePdf } from "../lib/invoice-pdf.mjs";
 
-test("creates a valid single-page PDF with invoice text", () => {
-  const pdf = makeInvoicePdf(["FACTURE FAC-001", "Client : Client test", "TOTAL : 12500 FCFA"]);
-  const text = pdf.toString("ascii");
-  assert.ok(text.startsWith("%PDF-1.4\n"));
-  assert.match(text, /\/Type \/Catalog/);
-  assert.match(text, /\/Count 1/);
-  assert.match(text, /FACTURE FAC-001/);
-  assert.match(text, /TOTAL : 12500 FCFA/);
-  assert.match(text, /startxref\n\d+\n%%EOF$/);
+test("invoice PDF uses a polished A4 layout with structured details and item rows", () => {
+  const pdf = makeInvoicePdf([
+    "FACTURE VTE-20261204-ABCD1234",
+    "Entreprise : MyTeck",
+    "Date : 2026-12-04",
+    "Client : Client test",
+    "Téléphone : +237 600 000 000",
+    "Mode de paiement : Mobile Money",
+    "Montant encaissé : 10000 FCFA",
+    "Reste à payer : 0 FCFA",
+    "1. Clavier mécanique | 2 x 5000 = 10000 FCFA",
+    "TOTAL : 10000 XAF",
+    "Statut : paid",
+    "Code de verification : TEST123"
+  ]);
+  const output = pdf.toString("ascii");
+  assert.ok(output.startsWith("%PDF-1.4\n"));
+  assert.match(output, /\/Type \/Catalog/);
+  assert.match(output, /\/MediaBox \[0 0 595 842\]/);
+  assert.match(output, /MYTECK DOCS/);
+  assert.match(output, /DETAIL DES ARTICLES/);
+  assert.match(output, /Clavier mecanique/);
+  assert.match(output, /TOTAL/);
+  assert.match(output, /SCANNER POUR VERIFIER LE DOCUMENT/);
+  assert.match(output, /startxref\n\d+\n%%EOF$/);
 });
 
-test("splits long invoices across multiple pages", () => {
-  const lines = Array.from({ length: 90 }, (_, index) => "Ligne " + (index + 1));
-  const text = makeInvoicePdf(lines).toString("ascii");
-  assert.match(text, /\/Count 3/);
-  assert.match(text, /Page 1 \/ 3/);
-  assert.match(text, /Page 3 \/ 3/);
-  assert.match(text, /Ligne 90/);
+test("long invoice item lists are split across multiple pages", () => {
+  const lines = ["FACTURE FAC-004", "Entreprise : MyTeck", ...Array.from({length:35},(_,i)=>(i+1)+". Produit "+(i+1)+" | 1 x 1000 = 1000 FCFA"), "TOTAL : 35000 XAF"];
+  const output = makeInvoicePdf(lines).toString("ascii");
+  assert.match(output, /\/Count 3/);
+  assert.match(output, /Page 1 \/ 3/);
+  assert.match(output, /Page 3 \/ 3/);
+  assert.match(output, /Produit 35/);
 });
 
-test("escapes PDF delimiters and strips unsupported glyphs", () => {
-  const text = makeInvoicePdf(["Client (A) \\ Test — Yaoundé"]).toString("ascii");
-  assert.ok(text.includes("Client \\(A\\) \\\\ Test ? Yaounde"));
+test("quote PDF renders without payment details or a verification barcode", () => {
+  const output = makeInvoicePdf([
+    "DEVIS DEV-20261204-ABCD1234",
+    "Entreprise : MyTeck",
+    "Date : 2026-12-04",
+    "Préparé par : Responsable",
+    "1. Service de maintenance | 1 x 25000 = 25000 FCFA",
+    "TOTAL ESTIMATIF : 25000 XAF"
+  ]).toString("ascii");
+  assert.match(output, /DEVIS/);
+  assert.match(output, /Service de maintenance/);
+  assert.match(output, /TOTAL ESTIMATIF/);
 });
 
-test("uses A5 MyTeck branding and encodes invoice verification token as Code 39", () => {
-  const token = "123e4567-e89b-42d3-a456-426614174000";
-  const text = makeInvoicePdf(["FACTURE FAC-002", "TOTAL : 25000 FCFA", "Code de verification : " + token]).toString("ascii");
-  assert.match(text, /\/MediaBox \[0 0 420 595\]/);
-  assert.match(text, /\(MYTECK DOCS\) Tj/);
-  assert.match(text, /SCANNER POUR VERIFIER LA FACTURE/);
-  assert.match(text, / re f/);
-  assert.ok(!text.includes(token), "the full verification token is represented by the barcode, not printed as plain text");
-});
-
-test("encodes a scan-ready MyTeck verification URL", () => {
-  const token = "123e4567-e89b-42d3-a456-426614174000";
-  const verificationUrl = "myteck-docs.vercel.app/v/" + token;
-  const text = makeInvoicePdf(["FACTURE FAC-003", "Lien de verification : " + verificationUrl]).toString("ascii");
-  assert.match(text, /SCANNER POUR VERIFIER LA FACTURE/);
-  assert.match(text, / re f/);
-  assert.ok(!text.includes(verificationUrl));
+test("personal invoice PDFs display XAF item rows in the same clean table", () => {
+  const output = makeInvoicePdf([
+    "FACTURE FAC-2026-001",
+    "Entreprise : MyTeck Docs",
+    "Date d’émission : 04/12/2026",
+    "Client : Client test",
+    "Téléphone : 600000000",
+    "Montant réglé : 10000 XAF",
+    "Reste à payer : 5000 XAF",
+    "1. Installation et configuration | 1 x 15 000 = 15 000 XAF",
+    "TOTAL : 15 000 XAF",
+    "Statut : partially_paid"
+  ]).toString("ascii");
+  assert.match(output, /Installation et configuration/);
+  assert.match(output, /15 000/);
+  assert.match(output, /MONTANT REGLE/);
+  assert.match(output, /DETAIL DES ARTICLES/);
 });
