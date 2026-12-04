@@ -11,7 +11,7 @@ function fail(message: string, status: number) {
 }
 
 function validDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   if (queryError) return fail("Impossible de compiler le rapport. Verifiez les autorisations et reessayez.", 503);
 
   const cash = cashResult.data ?? [];
-  const invoices = (invoiceResult.data ?? []).filter((item) => item.document_type !== "quote");
+  const invoices = (invoiceResult.data ?? []).filter((item) => item.document_type === "invoice");
   const products = productResult.data ?? [];
   const debts = debtResult.data ?? [];
   const income = cash.filter((item) => item.transaction_type === "income").reduce((sum, item) => sum + Number(item.amount), 0);
