@@ -86,3 +86,16 @@ test("the PWA install action no longer overlays Gestion form fields on mobile", 
   assert.match(css, /body:has\(\.gestion-header\) \.pwa-install\{position:static/);
   assert.match(css, /body:has\(\.gestion-header\) \.pwa-state/);
 });
+
+
+test("Gestion navigation keeps shared sales and downloads inside an exclusive left drawer", () => {
+  assert.match(gestion, /gestion-menu-trigger/);
+  assert.match(gestion, /gestionMenuOpen&&<div className="gestion-drawer-layer"/);
+  assert.match(gestion, /id="gestion-side-menu"/);
+  assert.match(gestion, /href="\/ventes" onClick=\{\(\)=>setGestionMenuOpen\(false\)\}/);
+  assert.match(gestion, /href="\/telechargements" onClick=\{\(\)=>setGestionMenuOpen\(false\)\}/);
+  assert.doesNotMatch(gestion, /gestion-header-nav/);
+  assert.match(css, /\.gestion-drawer\{[^}]*inset:0 auto 0 0/);
+  assert.match(css, /@keyframes gestionDrawerIn\{from\{transform:translateX\(-100%\)\}/);
+  assert.match(css, /\.gestion-drawer-layer\{position:fixed/);
+});
