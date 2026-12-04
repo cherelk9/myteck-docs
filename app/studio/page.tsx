@@ -3,8 +3,15 @@
 import { useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw, ScanText } from "lucide-react";
-declare global { interface Window { pdfjsLib?: any; Tesseract?: any; } }
+type PdfTextItem={str?:string;hasEOL?:boolean};
+type PdfPage={getTextContent():Promise<{items:PdfTextItem[]}>;getViewport(options:{scale:number}):{width:number;height:number};render(options:{canvasContext:CanvasRenderingContext2D;viewport:unknown}):{promise:Promise<void>}};
+type PdfDocument={numPages:number;getPage(pageNumber:number):Promise<PdfPage>};
+type PdfJsApi={GlobalWorkerOptions:{workerSrc:string};getDocument(options:{data:ArrayBuffer}):{promise:Promise<PdfDocument>}};
+type OcrWorker={recognize(input:File|HTMLCanvasElement):Promise<{data:{text:string}}>;terminate():Promise<void>};
+type TesseractApi={createWorker(languages:string):Promise<OcrWorker>};
+declare global { interface Window { pdfjsLib?: PdfJsApi; Tesseract?: TesseractApi; } }
 
 type Tab = "ai" | "translate" | "ocr" | "cv" | "image";
 const LANGS = [{v:"fr",n:"Français"},{v:"en",n:"Anglais"},{v:"es",n:"Espagnol"},{v:"de",n:"Allemand"},{v:"pt",n:"Portugais"},{v:"zh",n:"Chinois"}];
@@ -77,9 +84,9 @@ export default function StudioPage() {
   function loadScript(src:string):Promise<void>{
     return new Promise((resolve,reject)=>{
       const existing=document.querySelector('script[data-myteck-src="'+src+'"]') as HTMLScriptElement|null;
-      if(existing){if((existing as any).dataset.loaded==="1")resolve();else{existing.addEventListener("load",()=>resolve(),{once:true});existing.addEventListener("error",()=>reject(new Error("Impossible de charger le module PDF.")),{once:true});}return;}
+      if(existing){if(existing.dataset.loaded==="1")resolve();else{existing.addEventListener("load",()=>resolve(),{once:true});existing.addEventListener("error",()=>reject(new Error("Impossible de charger le module PDF.")),{once:true});}return;}
       const script=document.createElement("script");script.src=src;script.async=true;script.dataset.myteckSrc=src;
-      script.onload=()=>{(script as any).dataset.loaded="1";resolve();};script.onerror=()=>reject(new Error("Impossible de charger le module PDF."));document.head.appendChild(script);
+      script.onload=()=>{script.dataset.loaded="1";resolve();};script.onerror=()=>reject(new Error("Impossible de charger le module PDF."));document.head.appendChild(script);
     });
   }
   async function extractPdf(file:File,onProgress:(value:string)=>void):Promise<string>{
@@ -88,13 +95,13 @@ export default function StudioPage() {
     const pdfjs=window.pdfjsLib;if(!pdfjs)throw new Error("Le lecteur PDF n’a pas pu démarrer.");
     pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
-    const pages:string[]=[];let ocrWorker:any=null;let ocrLoaded=false;
+    const pages:string[]=[];let ocrWorker:OcrWorker|null=null;let ocrLoaded=false;
     try{
       for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
         onProgress("Lecture de la page "+pageNo+" sur "+pdf.numPages+"…");
         const page=await pdf.getPage(pageNo);
         const textContent=await page.getTextContent();
-        const text=textContent.items.map((item:any)=>(item.str||"")+(item.hasEOL?"\n":" ")).join("").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim();
+        const text=textContent.items.map((item:PdfTextItem)=>(item.str||"")+(item.hasEOL?"\n":" ")).join("").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim();
         if(text.length>20){pages.push("[Page "+pageNo+"]\n"+text);continue;}
         if(!ocrLoaded){
           onProgress("Préparation de la reconnaissance OCR…");
@@ -172,7 +179,7 @@ export default function StudioPage() {
     if(!file)return;
     if(!file.type.startsWith("image/")){setMessage("Choisissez une image JPG, PNG ou WebP.");return;}
     setOcrBusy(true);setMessage("");setOcrFileName(file.name);
-    let worker:any=null;
+    let worker:OcrWorker|null=null;
     try{
       await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
       if(!window.Tesseract)throw new Error("Le module OCR n’a pas pu démarrer.");
@@ -314,7 +321,7 @@ export default function StudioPage() {
         <div className="studio-card-title"><div><h2>Retouche d’image</h2><p>Importez une image et ajustez sa luminosité, son contraste et sa saturation directement dans votre navigateur.</p></div><ImageIcon size={22}/></div>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={e=>loadImage(e.target.files?.[0])}/>
         <button className="studio-upload" onClick={()=>fileRef.current?.click()}><Upload size={18}/> Choisir une image</button>
-        {imageUrl && <><div className="image-editor-preview"><img src={imageUrl} alt="Aperçu de l’image à retoucher" style={{filter:imageFilter}}/></div><div className="image-controls"><label>Luminosité <strong>{brightness}%</strong><input type="range" min="30" max="180" value={brightness} onChange={e=>setBrightness(Number(e.target.value))}/></label><label>Contraste <strong>{contrast}%</strong><input type="range" min="30" max="180" value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label><label>Saturation <strong>{saturation}%</strong><input type="range" min="0" max="200" value={saturation} onChange={e=>setSaturation(Number(e.target.value))}/></label></div><div className="studio-actions"><button className="studio-primary" onClick={exportImage}><Download size={16}/> Exporter l’image PNG</button><button className="studio-secondary" onClick={()=>{setBrightness(100);setContrast(100);setSaturation(100);}}><RotateCcw size={16}/> Réinitialiser</button></div></>}
+        {imageUrl && <><div className="image-editor-preview"><Image src={imageUrl} alt="Aperçu de l’image à retoucher" width={900} height={650} unoptimized style={{width:"100%",height:"auto",filter:imageFilter}}/></div><div className="image-controls"><label>Luminosité <strong>{brightness}%</strong><input type="range" min="30" max="180" value={brightness} onChange={e=>setBrightness(Number(e.target.value))}/></label><label>Contraste <strong>{contrast}%</strong><input type="range" min="30" max="180" value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label><label>Saturation <strong>{saturation}%</strong><input type="range" min="0" max="200" value={saturation} onChange={e=>setSaturation(Number(e.target.value))}/></label></div><div className="studio-actions"><button className="studio-primary" onClick={exportImage}><Download size={16}/> Exporter l’image PNG</button><button className="studio-secondary" onClick={()=>{setBrightness(100);setContrast(100);setSaturation(100);}}><RotateCcw size={16}/> Réinitialiser</button></div></>}
         <canvas ref={canvasRef} hidden/>
         <p className="studio-hint">Cette première version fournit une retouche locale non destructive. La génération d’images par IA, la suppression d’arrière-plan et la correction générative nécessitent un fournisseur IA.</p>
       </section>}
