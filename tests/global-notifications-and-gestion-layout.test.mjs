@@ -78,9 +78,9 @@ test("Gestion mobile header stays inside its own responsive row", () => {
   assert.match(css, /\.gestion-header-start\{display:flex/);
 });
 
-test("Gestion tabs wrap into a complete grid on mobile instead of clipping the last tab", () => {
-  assert.match(css, /\.studio-tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:8px;overflow:visible/);
-  assert.match(css, /\.studio-tabs button\{width:100%;min-height:44px/);
+test("Gestion tabs preserve the original horizontal scrolling behavior on mobile", () => {
+  assert.match(css, /body:has\(\.gestion-header\) \.studio-tabs\{[\s\S]*?display:flex;[\s\S]*?flex-wrap:nowrap;[\s\S]*?overflow-x:auto/);
+  assert.match(css, /body:has\(\.gestion-header\) \.studio-tabs button\{[\s\S]*?flex:0 0 auto;[\s\S]*?white-space:nowrap/);
 });
 
 test("the PWA install action no longer overlays Gestion form fields on mobile", () => {
