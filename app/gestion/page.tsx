@@ -24,7 +24,13 @@ export default function GestionPage(){
   const [userId,setUserId]=useState("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
-  const [message,setMessage]=useState("");
+  const setMessage = (message: string) => {
+    if (!message) return;
+    const kind = /erreur|impossible|échec|échoué|introuvable|refusé|expiré|indisponible|invalide|doit être|choisissez|saisissez/i.test(message) ? "error" : "success";
+    window.dispatchEvent(new CustomEvent("myteck:notify", {
+      detail: { kind, title: kind === "error" ? "Gestion · Erreur" : "Gestion · Confirmation", message }
+    }));
+  };
   const [customers,setCustomers]=useState<Customer[]>([]);
   const [products,setProducts]=useState<Product[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
@@ -102,14 +108,6 @@ export default function GestionPage(){
     void init();
     return()=>{active=false;};
   },[db,load]);
-
-  useEffect(() => {
-    if (!message) return;
-    const kind = /erreur|impossible|échec|échoué|introuvable|refusé|expiré|indisponible/i.test(message) ? "error" : "success";
-    window.dispatchEvent(new CustomEvent("myteck:notify", {
-      detail: { kind, title: kind === "error" ? "Gestion · Erreur" : "Gestion · Confirmation", message }
-    }));
-  }, [message]);
 
   useEffect(()=>{
     if(!db||!userId)return;
