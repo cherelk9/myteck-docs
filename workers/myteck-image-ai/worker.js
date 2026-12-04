@@ -34,7 +34,7 @@ export class ImageQuota {
       .join("");
 
     const result = await this.ctx.storage.transaction(async (transaction) => {
-      const globalKey = "images:global:" + day;
+      const globalKey = "images:" + day;
       const userKey = "images:user:" + userHash + ":" + day;
       const globalUsed = Number((await transaction.get(globalKey)) || 0);
       const userUsed = Number((await transaction.get(userKey)) || 0);
