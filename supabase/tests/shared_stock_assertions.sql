@@ -64,11 +64,22 @@ values ('company-product-images', current_setting('test.company_id') || '/222222
 
 insert into public.products(user_id,company_id,sku,name,quantity,sale_price)
 values (auth.uid(),current_setting('test.company_id')::uuid,'SELLER-NEW','Produit ajouté par vendeur',2,250);
+select public.add_company_stock(
+  current_setting('test.company_id')::uuid,
+  (select id from public.products where company_id=current_setting('test.company_id')::uuid and sku='SELLER-NEW'),
+  3,40,'RESTOCK-TEST','Réapprovisionnement par vendeur'
+);
 
 do $body$
 begin
   if (select count(*) from storage.objects where bucket_id='company-product-images') <> 2 then
     raise exception 'Company seller cannot read shared product images or upload their own';
+  end if;
+  if (select quantity from public.products where sku='SELLER-NEW') <> 5 then
+    raise exception 'Seller stock replenishment did not update the product quantity';
+  end if;
+  if (select count(*) from public.stock_movements where reference='RESTOCK-TEST' and movement_type='purchase') <> 1 then
+    raise exception 'Seller stock replenishment movement was not recorded';
   end if;
   begin
     insert into storage.objects(bucket_id,name,owner_id) values ('company-product-images', current_setting('test.company_id') || '/11111111-1111-4111-8111-111111111111/forbidden.jpg', auth.uid());
@@ -423,6 +434,9 @@ begin
   end if;
   if (select count(*) from public.invoices where document_type='quote') <> 1 then
     raise exception 'Owner lost historical quotes after seller removal';
+  end if;
+  if (select count(*) from public.stock_movements where reference='RESTOCK-TEST') <> 1 then
+    raise exception 'Owner lost the seller historical stock movement after removal';
   end if;
   if (select count(*) from public.generated_files where company_id=current_setting('test.company_id')::uuid) <> 1 then
     raise exception 'Owner lost historical generated files after seller removal';
