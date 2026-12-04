@@ -672,3 +672,45 @@ with check (
       )
   )
 );
+
+-- Un compte vendeur ne peut pas se transformer lui-même en propriétaire d'un autre espace.
+create or replace function public.create_company_workspace(p_name text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_company uuid;
+begin
+  if v_user is null then raise exception 'Authentification requise'; end if;
+  if coalesce(auth.jwt()->'app_metadata'->>'account_type','') = 'company_seller' then
+    raise exception 'Un compte vendeur ne peut pas créer un espace entreprise';
+  end if;
+  if length(trim(coalesce(p_name,''))) < 2 or length(trim(p_name)) > 120 then
+    raise exception 'Nom d’entreprise invalide';
+  end if;
+  insert into public.companies(name, owner_id)
+  values (trim(p_name), v_user)
+  returning id into v_company;
+
+  insert into public.company_memberships(company_id, user_id, role)
+  values (v_company, v_user, 'owner');
+
+  update public.products set company_id = v_company
+  where user_id = v_user and company_id is null;
+
+  update public.stock_movements sm
+  set company_id = v_company
+  from public.products p
+  where sm.product_id = p.id
+    and sm.user_id = v_user
+    and p.company_id = v_company
+    and sm.company_id is null;
+
+  return v_company;
+end
+$$;
+revoke all on function public.create_company_workspace(text) from public, anon;
+grant execute on function public.create_company_workspace(text) to authenticated;
