@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
 
 export default function AccessGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [restricted, setRestricted] = useState(false);
 
   useEffect(() => {
     const db = getSupabase();
@@ -20,18 +21,20 @@ export default function AccessGuard({ children }: { children: React.ReactNode })
       try {
         const { data: auth } = await db.auth.getUser();
         const user = auth.user;
-        if (!user || user.app_metadata?.account_type !== "company_seller") return;
+        if (!user || user.app_metadata?.account_type !== "company_seller") { setRestricted(false); return; }
 
         const { data: membership, error } = await db.from("company_memberships")
           .select("role,active").eq("user_id", user.id).eq("active", true).limit(1).maybeSingle();
         if (!alive || error) return;
 
         if (!membership || membership.role !== "seller") {
+          setRestricted(true);
           await db.auth.signOut();
           if (alive) router.replace("/");
           return;
         }
-        if (pathname !== "/ventes") router.replace("/ventes");
+        if (pathname !== "/ventes") { setRestricted(true); router.replace("/ventes"); }
+        else setRestricted(false);
       } finally {
         checking = false;
       }
@@ -49,5 +52,5 @@ export default function AccessGuard({ children }: { children: React.ReactNode })
     };
   }, [pathname, router]);
 
-  return <>{children}</>;
+  return restricted ? <main className="auth-form" aria-live="polite">Ouverture de votre espace vendeur…</main> : <>{children}</>;
 }
