@@ -103,6 +103,14 @@ export default function GestionPage(){
     return()=>{active=false;};
   },[db,load]);
 
+  useEffect(() => {
+    if (!message) return;
+    const kind = /erreur|impossible|échec|échoué|introuvable|refusé|expiré|indisponible/i.test(message) ? "error" : "success";
+    window.dispatchEvent(new CustomEvent("myteck:notify", {
+      detail: { kind, title: kind === "error" ? "Gestion · Erreur" : "Gestion · Confirmation", message }
+    }));
+  }, [message]);
+
   useEffect(()=>{
     if(!db||!userId)return;
     const supabase=db;
@@ -159,7 +167,7 @@ export default function GestionPage(){
       const result=await response.json();
       if(!response.ok)throw new Error(result.error??"La génération du rapport a échoué.");
       if(result.fileId)window.dispatchEvent(new CustomEvent("myteck:file-ready",{detail:{id:result.fileId,fileName:result.fileName,title:"Votre rapport est prêt",message:result.fileName+" a été généré avec succès."}}));
-      setMessage(result.message??"Rapport prêt dans le centre de téléchargement.");
+      setMessage(result.fileId ? "" : (result.message??"Rapport prêt dans le centre de téléchargement."));
     }catch(error){setMessage(error instanceof Error?error.message:"Une erreur est survenue pendant la génération.");}
     finally{setBusy(false);}
   }
