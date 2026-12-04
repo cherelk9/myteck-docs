@@ -24,17 +24,19 @@ export default function GeneratedFileToast() {
       const AudioContextConstructor = window.AudioContext || (window as AudioContextWindow).webkitAudioContext;
       if (!AudioContextConstructor) return;
       try {
-        audioRef.current = new AudioContextConstructor();
-        void audioRef.current.resume().then(() => { audioReadyRef.current = true; }).catch(() => {});
+        audioRef.current ??= new AudioContextConstructor();
+        void audioRef.current.resume().then(() => { audioReadyRef.current = audioRef.current?.state === "running"; }).catch(() => {});
       } catch {
         // Le son reste facultatif si le navigateur ne prend pas Web Audio en charge.
       }
     };
 
-    const playNotificationSound = () => {
+    const playNotificationSound = async () => {
       const context = audioRef.current;
-      if (!context || context.state !== "running") return;
+      if (!context) return;
       try {
+        if (context.state === "suspended") await context.resume();
+        if (context.state !== "running") return;
         const now = context.currentTime;
         [880, 1174.66].forEach((frequency, index) => {
           const oscillator = context.createOscillator();
@@ -67,7 +69,29 @@ export default function GeneratedFileToast() {
     };
 
     window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("touchstart", unlockAudio, { passive: true });
     window.addEventListener("keydown", unlockAudio);
+
+    // Les notifications enregistrées en base doivent aussi sonner sur les pages
+    // autres que le tableau de bord, qui possède déjà son propre écouteur temps réel.
+    const supabase = getSupabase();
+    let cancelled = false;
+    let removeNotificationChannel: (() => void) | null = null;
+    if (supabase && window.location.pathname !== "/") {
+      void supabase.auth.getUser().then(({ data }) => {
+        if (cancelled || !data.user) return;
+        const channel = supabase.channel("global-notification-sound-" + data.user.id)
+          .on("postgres_changes", {
+            event: "INSERT",
+            schema: "public",
+            table: "notifications",
+            filter: "user_id=eq." + data.user.id
+          }, () => { void playNotificationSound(); })
+          .subscribe();
+        removeNotificationChannel = () => { void supabase.removeChannel(channel); };
+        if (cancelled) removeNotificationChannel();
+      }).catch(() => {});
+    }
     const receiveNotice = (event: Event) => {
       const detail = (event as CustomEvent<{ title?: string; message: string; kind?: "success" | "error" | "info" }>).detail;
       if (!detail?.message) return;
@@ -80,7 +104,10 @@ export default function GeneratedFileToast() {
     window.addEventListener("myteck:file-ready", receive);
     window.addEventListener("myteck:notify", receiveNotice);
     return () => {
+      cancelled = true;
+      removeNotificationChannel?.();
       window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("touchstart", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
       window.removeEventListener("myteck:file-ready", receive);
       window.removeEventListener("myteck:notify", receiveNotice);
