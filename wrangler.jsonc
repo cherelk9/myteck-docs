@@ -3,7 +3,9 @@
   "main": ".open-next/worker.js",
   "upload_source_maps": true,
   "compatibility_date": "2026-12-04",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
@@ -12,5 +14,16 @@
     "enabled": true
   },
   "preview_urls": true,
-  "previews": {}
+  "previews": {
+    "vars": {
+      "NEXT_PUBLIC_SUPABASE_URL": "https://cxgxgfrtkrbejkizdcwv.supabase.co",
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable__yCTV08rpAlqmdS9OO-ujg_qH23RSgb",
+      "NEXT_PUBLIC_APP_URL": "https://myteck-docs.cherel-ongouda.workers.dev"
+    }
+  },
+  "vars": {
+    "NEXT_PUBLIC_SUPABASE_URL": "https://cxgxgfrtkrbejkizdcwv.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable__yCTV08rpAlqmdS9OO-ujg_qH23RSgb",
+    "NEXT_PUBLIC_APP_URL": "https://myteck-docs.cherel-ongouda.workers.dev"
+  }
 }
