@@ -176,10 +176,15 @@ values ('user-documents','22222222-2222-4222-8222-222222222222/test.pdf','222222
 insert into public.generated_files(user_id,company_id,invoice_id,file_name,storage_path,mime_type,size_bytes)
 values ('22222222-2222-4222-8222-222222222222',current_setting('test.company_id')::uuid,
   current_setting('test.invoice_id')::uuid,'Facture-test.pdf','22222222-2222-4222-8222-222222222222/test.pdf','application/pdf',1200);
+delete from public.generated_files where storage_path='22222222-2222-4222-8222-222222222222/test.pdf';
+delete from storage.objects where bucket_id='user-documents' and name='22222222-2222-4222-8222-222222222222/test.pdf';
 do $body$
 begin
   if (select count(*) from public.generated_files where user_id=auth.uid()) <> 1 then
     raise exception 'Generated file metadata was not stored';
+  end if;
+  if (select count(*) from storage.objects where bucket_id='user-documents' and name='22222222-2222-4222-8222-222222222222/test.pdf') <> 1 then
+    raise exception 'Seller deleted a company PDF storage object';
   end if;
   if (select count(*) from public.notifications where user_id=auth.uid() and kind='generated_file') <> 1 then
     raise exception 'Generated file download notification was not created';
