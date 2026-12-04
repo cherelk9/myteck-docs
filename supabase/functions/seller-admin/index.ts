@@ -123,17 +123,19 @@ Deno.serve(async (req) => {
     const userId = seller?.user_id || "";
     if (sellerError || !seller || seller.role !== "seller" || !seller.active) return response({ error: "Vendeur actif introuvable." }, 404);
 
-    const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
-    if (banError) return response({ error: "Le compte n’a pas pu être verrouillé. Aucun changement n’a été appliqué." }, 500);
-
     const { error: deactivateError } = await admin.from("company_memberships")
       .update({ active: false, deleted_at: new Date().toISOString() })
       .eq("company_id", companyId).eq("user_id", userId).eq("active", true);
-    if (deactivateError) {
-      await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
-      return response({ error: "La révocation de l’accès a échoué. Réessayez." }, 500);
-    }
-    return response({ success: true, message: "Accès vendeur révoqué. Les ventes et factures historiques sont conservées." });
+    if (deactivateError) return response({ error: "La révocation de l’accès a échoué. Réessayez." }, 500);
+
+    // La RLS bloque déjà toute requête dès que l’adhésion est inactive.
+    // Le bannissement complète la révocation sans supprimer l’auteur des ventes historiques.
+    const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
+    return response({
+      success: true,
+      message: "Accès vendeur révoqué. Les ventes et factures historiques sont conservées.",
+      warning: banError ? "L’accès à la boutique est bloqué; le verrouillage global du compte n’a pas pu être appliqué." : undefined
+    });
   }
 
   if (payload.action === "reset") {
