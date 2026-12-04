@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import {getSupabase} from "@/lib/supabase";
 import {notifyUser} from "@/lib/notifications";
 import {LoaderCircle,LockKeyhole,ArrowRight,AlertCircle} from "lucide-react";
@@ -8,7 +8,7 @@ export default function ResetPasswordPage(){
  const [ready,setReady]=useState(false),[checking,setChecking]=useState(true);
  const [password,setPassword]=useState(""),[confirm,setConfirm]=useState("");
  const [busy,setBusy]=useState(false);
- const setMessage=(message:string)=>notifyUser(message);
+ const setMessage=useCallback((message:string)=>notifyUser(message),[]);
  const [invalid,setInvalid]=useState(false);
  useEffect(()=>{
   if(!supabase){setMessage("Configuration Supabase indisponible.");setInvalid(true);setChecking(false);return;}
