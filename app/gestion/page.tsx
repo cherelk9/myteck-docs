@@ -226,7 +226,7 @@ export default function GestionPage(){
       if(!token)throw new Error("Votre session a expiré. Reconnectez-vous.");
       const content=["Référence : "+inv.invoice_number,"Client : "+(customer?.name??"Client non renseigné"),"Téléphone : "+(customer?.phone??"Non renseigné"),"Date d’émission : "+inv.issue_date,"Date limite : "+(inv.due_date??"Aucune"),"Détail : "+(inv.notes??"Non renseigné"),"Montant total : "+money(Number(inv.total)),"Montant réglé : "+money(Number(inv.paid_amount)),"Reste à payer : "+money(Number(inv.total)-Number(inv.paid_amount)),"Statut : "+inv.status,"Lien de verification : myteck-docs.vercel.app/v/"+inv.verification_token,"Créé avec MyTeck Docs"].join("\n");
       const kind=inv.document_type==="quote"?"Devis":inv.document_type==="receipt"?"Reçu":"Facture";
-      const response=await fetch("/api/documents/export-pdf",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({title:kind+"-"+inv.invoice_number,content,documentType:inv.document_type})});
+      const response=await fetch("/api/documents/export-pdf",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({title:kind+"-"+inv.invoice_number,content,documentType:inv.document_type,invoiceId:inv.id})});
       if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error??"La génération PDF a échoué.");}
       const blob=await response.blob(),fileId=response.headers.get("x-generated-file-id"),fileName=response.headers.get("x-generated-file-name")||("Document-"+inv.invoice_number+".pdf");
       if(!fileId)throw new Error("Identifiant du document généré introuvable.");
