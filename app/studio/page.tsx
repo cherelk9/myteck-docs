@@ -3,8 +3,15 @@
 import { useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import Link from "next/link";
+import NextImage from "next/image";
 import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw, ScanText } from "lucide-react";
-declare global { interface Window { pdfjsLib?: any; Tesseract?: any; } }
+type PdfTextItem={str?:string;hasEOL?:boolean};
+type PdfPage={getTextContent():Promise<{items:PdfTextItem[]}>;getViewport(options:{scale:number}):{width:number;height:number};render(options:{canvasContext:CanvasRenderingContext2D;viewport:unknown}):{promise:Promise<void>}};
+type PdfDocument={numPages:number;getPage(pageNumber:number):Promise<PdfPage>};
+type PdfJsApi={GlobalWorkerOptions:{workerSrc:string};getDocument(options:{data:ArrayBuffer}):{promise:Promise<PdfDocument>}};
+type OcrWorker={recognize(input:File|HTMLCanvasElement):Promise<{data:{text:string}}>;terminate():Promise<void>};
+type TesseractApi={createWorker(languages:string):Promise<OcrWorker>};
+declare global { interface Window { pdfjsLib?: PdfJsApi; Tesseract?: TesseractApi; } }
 
 type Tab = "ai" | "translate" | "ocr" | "cv" | "image";
 const LANGS = [{v:"fr",n:"Français"},{v:"en",n:"Anglais"},{v:"es",n:"Espagnol"},{v:"de",n:"Allemand"},{v:"pt",n:"Portugais"},{v:"zh",n:"Chinois"}];
@@ -77,9 +84,9 @@ export default function StudioPage() {
   function loadScript(src:string):Promise<void>{
     return new Promise((resolve,reject)=>{
       const existing=document.querySelector('script[data-myteck-src="'+src+'"]') as HTMLScriptElement|null;
-      if(existing){if((existing as any).dataset.loaded==="1")resolve();else{existing.addEventListener("load",()=>resolve(),{once:true});existing.addEventListener("error",()=>reject(new Error("Impossible de charger le module PDF.")),{once:true});}return;}
+      if(existing){if(existing.dataset.loaded==="1")resolve();else{existing.addEventListener("load",()=>resolve(),{once:true});existing.addEventListener("error",()=>reject(new Error("Impossible de charger le module PDF.")),{once:true});}return;}
       const script=document.createElement("script");script.src=src;script.async=true;script.dataset.myteckSrc=src;
-      script.onload=()=>{(script as any).dataset.loaded="1";resolve();};script.onerror=()=>reject(new Error("Impossible de charger le module PDF."));document.head.appendChild(script);
+      script.onload=()=>{script.dataset.loaded="1";resolve();};script.onerror=()=>reject(new Error("Impossible de charger le module PDF."));document.head.appendChild(script);
     });
   }
   async function extractPdf(file:File,onProgress:(value:string)=>void):Promise<string>{
@@ -88,13 +95,13 @@ export default function StudioPage() {
     const pdfjs=window.pdfjsLib;if(!pdfjs)throw new Error("Le lecteur PDF n’a pas pu démarrer.");
     pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
-    const pages:string[]=[];let ocrWorker:any=null;let ocrLoaded=false;
+    const pages:string[]=[];let ocrWorker:OcrWorker|null=null;let ocrLoaded=false;
     try{
       for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
         onProgress("Lecture de la page "+pageNo+" sur "+pdf.numPages+"…");
         const page=await pdf.getPage(pageNo);
         const textContent=await page.getTextContent();
-        const text=textContent.items.map((item:any)=>(item.str||"")+(item.hasEOL?"\n":" ")).join("").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim();
+        const text=textContent.items.map((item:PdfTextItem)=>(item.str||"")+(item.hasEOL?"\n":" ")).join("").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim();
         if(text.length>20){pages.push("[Page "+pageNo+"]\n"+text);continue;}
         if(!ocrLoaded){
           onProgress("Préparation de la reconnaissance OCR…");
@@ -106,6 +113,7 @@ export default function StudioPage() {
         canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
         const context=canvas.getContext("2d");if(!context)throw new Error("Impossible de préparer une page pour l’OCR.");
         await page.render({canvasContext:context,viewport}).promise;
+        if(!ocrWorker)throw new Error("Le module OCR n’a pas pu démarrer.");
         const result=await ocrWorker.recognize(canvas);
         pages.push("[Page "+pageNo+"]\n"+(result.data.text||""));
         canvas.width=0;canvas.height=0;
@@ -172,7 +180,7 @@ export default function StudioPage() {
     if(!file)return;
     if(!file.type.startsWith("image/")){setMessage("Choisissez une image JPG, PNG ou WebP.");return;}
     setOcrBusy(true);setMessage("");setOcrFileName(file.name);
-    let worker:any=null;
+    let worker:OcrWorker|null=null;
     try{
       await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
       if(!window.Tesseract)throw new Error("Le module OCR n’a pas pu démarrer.");
@@ -187,13 +195,24 @@ export default function StudioPage() {
     const blob=new Blob([ocrText],{type:"text/plain;charset=utf-8"});
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="myteck-ocr-"+(ocrFileName.replace(/\.[^.]+$/,"")||"document")+".txt";a.click();URL.revokeObjectURL(url);
   }
-  function printTranslation(){
-    const w=window.open("","_blank");
-    if(!w){setMessage("Autorisez les fenêtres contextuelles pour exporter la traduction.");return;}
-    w.opener=null;
-    w.document.write("<!doctype html><html lang='fr'><meta charset='utf-8'><title>Traduction Myteck Docs</title><style>body{font:14px/1.7 Arial,sans-serif;color:#17233b;margin:35px}h1{font-size:20px;color:#10264d}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 Arial,sans-serif}@media print{body{margin:18mm}}</style><body><h1>Traduction — Myteck Docs</h1><pre>"+escapeHtml(translated)+"</pre><script>window.onload=()=>window.print()</script></body></html>");
-    w.document.close();
+  async function exportPdfFile(title:string,content:string){
+    const db=getSupabase();if(!db){setMessage("Service documentaire indisponible.");return;}
+    setPdfBusy(true);setMessage("");
+    try{
+      const {data:session}=await db.auth.getSession(),token=session.session?.access_token;
+      if(!token)throw new Error("Session expirée. Reconnectez-vous.");
+      const response=await fetch("/api/documents/export-pdf",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({title,content})});
+      if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"L’export PDF a échoué.");}
+      const blob=await response.blob(),fileId=response.headers.get("x-generated-file-id"),fileName=response.headers.get("x-generated-file-name")||(title+".pdf");
+      if(!fileId)throw new Error("Référence de notification absente.");
+      window.dispatchEvent(new CustomEvent("myteck:file-ready",{detail:{id:fileId,fileName,title:"Votre PDF est prêt",message:fileName+" a été exporté avec succès."}}));
+      const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      setMessage(fileName+" a été enregistré dans le centre de notifications.");
+    }catch(error){setMessage(error instanceof Error?error.message:"Impossible d’exporter ce PDF.");}
+    finally{setPdfBusy(false);}
   }
+  function printTranslation(){void exportPdfFile("Traduction-MyTeck-Docs",translated);}
+  function unavailableExport(){window.alert("Cette fonctionnalité n’est pas encore disponible.");}
 
   function downloadText() {
     const blob = new Blob([translated],{type:"text/plain;charset=utf-8"});
@@ -201,13 +220,29 @@ export default function StudioPage() {
     a.href=url; a.download="myteck-docs-traduction.txt"; a.click(); URL.revokeObjectURL(url);
   }
 
-  function downloadCv() {
-    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>CV - ${name}</title><style>body{font:14px Arial,sans-serif;color:#18243b;margin:40px;line-height:1.6}h1{color:#10264d;margin-bottom:4px}h2{font-size:16px;color:#2868f4;border-bottom:1px solid #dce4f1;padding-bottom:5px;margin-top:24px}.muted{color:#63718a}.block{white-space:pre-wrap}@media print{body{margin:18mm}}</style></head><body><h1>${escapeHtml(name || "Nom Prénom")}</h1><strong>${escapeHtml(role)}</strong><p class="muted">${escapeHtml(email)} · ${escapeHtml(phone)} · ${escapeHtml(city)}</p><h2>PROFIL</h2><div class="block">${escapeHtml(summary)}</div><h2>COMPÉTENCES</h2><div class="block">${escapeHtml(skills)}</div><h2>EXPÉRIENCES PROFESSIONNELLES</h2><div class="block">${escapeHtml(experience)}</div><h2>FORMATION</h2><div class="block">${escapeHtml(education)}</div></body></html>`;
-    const blob = new Blob([html],{type:"text/html;charset=utf-8"});
-    const url=URL.createObjectURL(blob); const a=document.createElement("a");
-    a.href=url; a.download="CV-"+(name.trim().replace(/\s+/g,"-")||"Myteck")+".html"; a.click(); URL.revokeObjectURL(url);
+  function downloadCv(){
+    const content=[
+      "CURRICULUM VITAE",
+      "Nom : "+(name||"Nom Prénom"),
+      "Poste recherché : "+role,
+      "E-mail : "+email,
+      "Téléphone : "+phone,
+      "Ville : "+city,
+      "",
+      "PROFIL",
+      summary,
+      "",
+      "COMPÉTENCES",
+      skills,
+      "",
+      "EXPÉRIENCES PROFESSIONNELLES",
+      experience,
+      "",
+      "FORMATION",
+      education
+    ].join("\n");
+    void exportPdfFile("CV-"+(name.trim().replace(/\s+/g,"-")||"MyTeck"),content);
   }
-  function escapeHtml(value:string) { return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string)); }
 
   function loadImage(file?:File) {
     if (!file) return;
@@ -279,14 +314,14 @@ export default function StudioPage() {
           <label className="wide">Formation<textarea rows={3} value={education} onChange={e=>setEducation(e.target.value)} placeholder="Diplômes, établissements et années…"/></label>
         </div>
         <section className="cv-preview"><h2>{name || "Nom Prénom"}</h2><strong>{role || "Intitulé du poste recherché"}</strong><p>{email} · {phone} · {city}</p><h3>Profil professionnel</h3><p>{summary || "Votre résumé professionnel apparaîtra ici."}</p><h3>Compétences</h3><p className="cv-preline">{skills || "Vos compétences apparaîtront ici."}</p><h3>Expériences professionnelles</h3><p className="cv-preline">{experience || "Vos expériences apparaîtront ici."}</p><h3>Formation</h3><p className="cv-preline">{education || "Votre formation apparaîtra ici."}</p></section>
-        <div className="studio-actions"><button className="studio-primary" onClick={downloadCv}><Download size={16}/> Télécharger le CV (HTML)</button><button className="studio-secondary" onClick={()=>window.print()}><Printer size={16}/> Imprimer / enregistrer en PDF</button></div>
+        <div className="studio-actions"><button className="studio-primary" onClick={downloadCv} disabled={pdfBusy}><Download size={16}/> Télécharger le CV PDF</button><button className="studio-secondary" onClick={unavailableExport}>Exporter en Word</button></div>
         <p className="studio-hint">Importez un PDF existant : les coordonnées et les rubriques reconnues sont préremplies, puis vérifiez les informations avant de générer le CV. Les PDF scannés sont lus par OCR ; la qualité dépend de la netteté du document.</p>
       </section>}
       {tab==="image" && <section className="studio-card">
         <div className="studio-card-title"><div><h2>Retouche d’image</h2><p>Importez une image et ajustez sa luminosité, son contraste et sa saturation directement dans votre navigateur.</p></div><ImageIcon size={22}/></div>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={e=>loadImage(e.target.files?.[0])}/>
         <button className="studio-upload" onClick={()=>fileRef.current?.click()}><Upload size={18}/> Choisir une image</button>
-        {imageUrl && <><div className="image-editor-preview"><img src={imageUrl} alt="Aperçu de l’image à retoucher" style={{filter:imageFilter}}/></div><div className="image-controls"><label>Luminosité <strong>{brightness}%</strong><input type="range" min="30" max="180" value={brightness} onChange={e=>setBrightness(Number(e.target.value))}/></label><label>Contraste <strong>{contrast}%</strong><input type="range" min="30" max="180" value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label><label>Saturation <strong>{saturation}%</strong><input type="range" min="0" max="200" value={saturation} onChange={e=>setSaturation(Number(e.target.value))}/></label></div><div className="studio-actions"><button className="studio-primary" onClick={exportImage}><Download size={16}/> Exporter l’image PNG</button><button className="studio-secondary" onClick={()=>{setBrightness(100);setContrast(100);setSaturation(100);}}><RotateCcw size={16}/> Réinitialiser</button></div></>}
+        {imageUrl && <><div className="image-editor-preview"><NextImage src={imageUrl} alt="Aperçu de l’image à retoucher" width={900} height={650} unoptimized style={{width:"100%",height:"auto",filter:imageFilter}}/></div><div className="image-controls"><label>Luminosité <strong>{brightness}%</strong><input type="range" min="30" max="180" value={brightness} onChange={e=>setBrightness(Number(e.target.value))}/></label><label>Contraste <strong>{contrast}%</strong><input type="range" min="30" max="180" value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label><label>Saturation <strong>{saturation}%</strong><input type="range" min="0" max="200" value={saturation} onChange={e=>setSaturation(Number(e.target.value))}/></label></div><div className="studio-actions"><button className="studio-primary" onClick={exportImage}><Download size={16}/> Exporter l’image PNG</button><button className="studio-secondary" onClick={()=>{setBrightness(100);setContrast(100);setSaturation(100);}}><RotateCcw size={16}/> Réinitialiser</button></div></>}
         <canvas ref={canvasRef} hidden/>
         <p className="studio-hint">Cette première version fournit une retouche locale non destructive. La génération d’images par IA, la suppression d’arrière-plan et la correction générative nécessitent un fournisseur IA.</p>
       </section>}

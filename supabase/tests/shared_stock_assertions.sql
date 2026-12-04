@@ -89,6 +89,9 @@ begin
   if (select count(*) from public.invoice_items where invoice_id=current_setting('test.invoice_id')::uuid) <> 1 then
     raise exception 'Automatic invoice line was not generated';
   end if;
+  if (select count(*) from public.stock_movements where reference=(select sale_number from public.company_sales where id=current_setting('test.sale_id')::uuid) and movement_type='sale' and unit_cost=50 and sale_price=100) <> 1 then
+    raise exception 'Historical product cost and sale price were not recorded for daily margin';
+  end if;
   if (public.verify_company_invoice((select verification_token from public.invoices where id=current_setting('test.invoice_id')::uuid))->>'valid')::boolean is distinct from true then
     raise exception 'Invoice verification token did not validate';
   end if;

@@ -36,6 +36,11 @@ insert into auth.users(id) values
 ('44444444-4444-4444-8444-444444444444'),
 ('55555555-5555-4555-8555-555555555555');
 
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text
+);
+
 create table public.products (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -130,7 +135,7 @@ create table public.cash_transactions (
   reference text,
   created_at timestamptz not null default now()
 );
-grant select on public.cash_transactions to authenticated;
+grant select,insert on public.cash_transactions to authenticated;
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -153,7 +158,7 @@ create policy "Users read own notifications" on public.notifications for select 
 using (user_id = (select auth.uid()));
 grant select,insert,update,delete on public.invoices,public.invoice_items,public.notifications to authenticated;
 
-insert into public.products(id,user_id,sku,name,sale_price,quantity)
-values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','SKU-1','Produit test',100,10);
+insert into public.products(id,user_id,sku,name,purchase_price,sale_price,quantity)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','SKU-1','Produit test',50,100,10);
 insert into public.stock_movements(user_id,product_id,movement_type,quantity,unit_cost,reference)
 values ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','purchase',10,50,'INIT');

@@ -136,3 +136,19 @@
 .ai-consent{display:flex;align-items:flex-start;gap:9px;margin-top:14px;color:#66758d;font-size:12px;line-height:1.5}
 .ai-consent input{width:16px;height:16px;flex:0 0 16px;margin:1px 0 0;accent-color:#3978ff}
 @media(max-width:700px){.studio-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;padding-bottom:5px}.studio-tabs button{flex:0 0 auto;white-space:nowrap}.studio-columns{grid-template-columns:1fr}}
+
+
+/* MyTeck Docs — notification Plexiglas des fichiers exportés */
+.myteck-file-toast{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);width:min(680px,calc(100vw - 28px));display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid rgba(255,255,255,.34);border-radius:20px;background:linear-gradient(135deg,rgba(10,31,53,.91),rgba(15,70,83,.84));color:#fff;box-shadow:0 18px 55px rgba(4,18,35,.28),inset 0 1px 0 rgba(255,255,255,.22);backdrop-filter:blur(22px) saturate(165%);-webkit-backdrop-filter:blur(22px) saturate(165%);animation:myteckToastIn .34s cubic-bezier(.2,.8,.2,1) both}
+.myteck-file-toast.is-leaving{animation:myteckToastOut .7s ease forwards}
+.myteck-file-toast-icon{width:40px;height:40px;flex:0 0 40px;border-radius:14px;display:grid;place-items:center;background:rgba(65,210,184,.18);color:#70ead3}
+.myteck-file-toast-copy{min-width:0;flex:1;display:grid;gap:3px}
+.myteck-file-toast-copy strong{font-size:13px;font-weight:750;letter-spacing:.01em}
+.myteck-file-toast-copy small{font-size:11px;opacity:.78;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.myteck-file-toast-download{border:0;border-radius:12px;padding:10px 12px;background:#68e0c5;color:#062a35;font-size:12px;font-weight:750;display:flex;align-items:center;gap:7px;white-space:nowrap;cursor:pointer}
+.myteck-file-toast-download:disabled{opacity:.6;cursor:wait}
+.myteck-file-toast-close{border:0;background:transparent;color:#fff;opacity:.7;padding:5px;display:grid;place-items:center;cursor:pointer}
+@keyframes myteckToastIn{from{opacity:0;transform:translate(-50%,-16px) scale(.98)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes myteckToastOut{to{opacity:0;transform:translate(-50%,-12px) scale(.985);filter:blur(5px);visibility:hidden}}
+@media(max-width:480px){.myteck-file-toast{gap:8px;padding:11px 10px;border-radius:17px}.myteck-file-toast-icon{width:34px;height:34px;flex-basis:34px}.myteck-file-toast-copy strong{font-size:12px}.myteck-file-toast-copy small{max-width:125px}.myteck-file-toast-download{padding:9px 10px;font-size:11px}.myteck-file-toast-close{padding:2px}}
+@media(prefers-reduced-motion:reduce){.myteck-file-toast,.myteck-file-toast.is-leaving{animation:none}.myteck-file-toast.is-leaving{opacity:0;transition:opacity .2s}}

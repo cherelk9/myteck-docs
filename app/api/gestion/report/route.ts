@@ -101,21 +101,22 @@ export async function POST(request: Request) {
   });
   if (uploadError) return fail("Le rapport a ete genere, mais son archivage securise a echoue. Reessayez.", 503);
 
-  const { error: fileError } = await db.from("generated_files").insert({
+  const { data: generatedFile, error: fileError } = await db.from("generated_files").insert({
     user_id: auth.user.id,
     file_name: fileName,
     storage_bucket: "user-documents",
     storage_path: storagePath,
     mime_type: "application/pdf",
     size_bytes: pdf.byteLength
-  });
-  if (fileError) {
+  }).select("id").single();
+  if (fileError || !generatedFile) {
     await db.storage.from("user-documents").remove([storagePath]);
     return fail("Le rapport a ete genere, mais son ajout au centre de telechargement a echoue.", 503);
   }
 
   return NextResponse.json({
     success: true,
+    fileId: generatedFile.id,
     fileName,
     message: "Votre rapport PDF est pret. Une notification a ete ajoutee au centre de telechargement."
   }, { headers: { "Cache-Control": "no-store" } });

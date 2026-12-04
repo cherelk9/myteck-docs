@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import PwaRegister from "./pwa-register";
+import GeneratedFileToast from "./generated-file-toast";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://myteck-docs.vercel.app"),
@@ -21,5 +22,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fr"><body>{children}<PwaRegister /></body></html>;
+  return <html lang="fr"><body>{children}<GeneratedFileToast /><PwaRegister /></body></html>;
 }
