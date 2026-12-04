@@ -159,6 +159,9 @@ export default function CompanySalesPage() {
         setMessage(payload.error ?? "La facture n'a pas pu être téléchargée.");
       } else {
         const blob = await response.blob();
+        const fileId = response.headers.get("x-generated-file-id");
+        const fileName = response.headers.get("x-generated-file-name") ?? ("Facture-" + sale.sale_number + ".pdf");
+        if (fileId) window.dispatchEvent(new CustomEvent("myteck:file-ready", { detail: { id: fileId, fileName, title: "Votre facture est prête", message: fileName + " a été exportée avec succès." } }));
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
         anchor.href = url;
