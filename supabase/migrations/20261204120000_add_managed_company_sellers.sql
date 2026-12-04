@@ -774,3 +774,78 @@ end
 $$;
 revoke all on function public.add_company_stock(uuid,uuid,numeric,numeric,text,text) from public, anon;
 grant execute on function public.add_company_stock(uuid,uuid,numeric,numeric,text,text) to authenticated;
+
+-- Le contrôle "fichier personnel ou fichier d'entreprise" doit pouvoir distinguer
+-- les fichiers d'entreprise même quand la RLS masque leur ligne generated_files.
+create or replace function public.is_company_generated_file(p_storage_path text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.generated_files gf
+    where gf.storage_path = p_storage_path and gf.company_id is not null
+  )
+$$;
+revoke all on function public.is_company_generated_file(text) from public, anon;
+grant execute on function public.is_company_generated_file(text) to authenticated;
+
+drop policy if exists "Users read own document files" on storage.objects;
+create policy "Users read own document files"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'user-documents'
+  and (
+    exists (
+      select 1 from public.generated_files gf
+      where gf.storage_path = name
+        and gf.company_id is not null
+        and (
+          (gf.user_id = (select auth.uid()) and public.is_company_member(gf.company_id))
+          or public.company_role(gf.company_id) in ('owner','director')
+        )
+    )
+    or (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and not public.is_company_generated_file(name)
+    )
+  )
+);
+
+drop policy if exists "Users delete own document files" on storage.objects;
+create policy "Users delete own document files"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'user-documents'
+  and (
+    exists (
+      select 1 from public.generated_files gf
+      where gf.storage_path = name
+        and gf.company_id is not null
+        and (
+          (gf.user_id = (select auth.uid()) and public.is_company_member(gf.company_id))
+          or public.company_role(gf.company_id) in ('owner','director')
+        )
+    )
+    or (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and not public.is_company_generated_file(name)
+    )
+  )
+);
+
+drop policy if exists "Users update own document files" on storage.objects;
+create policy "Users update own document files"
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'user-documents'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and not public.is_company_generated_file(name)
+)
+with check (
+  bucket_id = 'user-documents'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and not public.is_company_generated_file(name)
+);
