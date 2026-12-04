@@ -11,6 +11,8 @@ type Product = { id:string; name:string; sku:string|null; quantity:number; min_q
 type Invoice = { id:string; invoice_number:string; document_type:string; status:string; total:number; paid_amount:number; due_date:string|null; issue_date:string; customer_id:string|null; notes?:string|null; customer?:Customer|null };
 type Debt = { id:string; customer_name:string; customer_phone:string|null; description:string|null; total_amount:number; paid_amount:number; due_date:string; status:string };
 type Cash = { id:string; transaction_type:string; category:string; description:string; amount:number; transaction_date:string };
+type DueReminder = { id:string; debt_id:string; reminder_at:string };
+type ReminderDebt = { id:string; customer_name:string; customer_phone:string|null; total_amount:number; paid_amount:number; due_date:string; status:string };
 
 const money=(value:number)=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Number(value)||0)+" FCFA";
 const today=()=>new Date().toISOString().slice(0,10);
@@ -98,13 +100,15 @@ export default function GestionPage(){
       const now=new Date().toISOString();
       const {data:due}=await supabase.from("debt_reminders").select("id,debt_id,reminder_at").eq("user_id",userId).eq("status","pending").lte("reminder_at",now);
       if(!due?.length)return;
-      const ids=due.map((r:any)=>r.debt_id);
+      const reminders=(due??[]) as DueReminder[];
+      const ids=reminders.map((reminder)=>reminder.debt_id);
       const {data:records}=await supabase.from("customer_debts").select("id,customer_name,customer_phone,total_amount,paid_amount,due_date,status").eq("user_id",userId).in("id",ids);
-      const byId=new Map((records??[]).map((d:any)=>[d.id,d]));
-      for(const reminder of due){
+      const debtRecords=(records??[]) as ReminderDebt[];
+      const byId=new Map<string,ReminderDebt>(debtRecords.map((debt)=>[debt.id,debt]));
+      for(const reminder of reminders){
         const claim=await supabase.from("debt_reminders").update({status:"notified",notified_at:now}).eq("id",reminder.id).eq("user_id",userId).eq("status","pending").select("id").maybeSingle();
         if(!claim.data)continue;
-        const debt=byId.get(reminder.debt_id) as any;
+        const debt=byId.get(reminder.debt_id);
         if(!debt){
           await supabase.from("debt_reminders").update({status:"pending",notified_at:null}).eq("id",reminder.id).eq("user_id",userId);
           continue;
