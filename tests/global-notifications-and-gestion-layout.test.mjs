@@ -105,3 +105,22 @@ test("Gestion navigation keeps shared sales and downloads inside an exclusive le
   assert.doesNotMatch(ventes, /gestion-drawer/);
   assert.doesNotMatch(downloads, /gestion-drawer/);
 });
+
+
+test("Studio keeps intelligent tools in a persistent vertical sidebar", () => {
+  assert.match(studio, /className="studio-tools-sidebar"/);
+  assert.match(studio, /className="studio-tabs studio-tools-nav"/);
+  for (const label of ["Assistant IA", "Traduction", "OCR", "Créateur de CV", "Retouche d’image"]) {
+    assert.ok(studio.includes(label), "missing sidebar item: " + label);
+  }
+  assert.match(css, /\.studio-layout\{display:grid;grid-template-columns:232px minmax\(0,1fr\)/);
+  assert.match(css, /\.studio-tools-nav\{display:flex;flex-direction:column/);
+});
+
+test("global notification sounds cover database inserts outside the dashboard and unlock on touch", () => {
+  assert.match(toast, /table: "notifications"/);
+  assert.match(toast, /event: "INSERT"/);
+  assert.match(toast, /playNotificationSound\(\)/);
+  assert.match(toast, /addEventListener\("touchstart", unlockAudio/);
+  assert.match(toast, /removeNotificationChannel\?\.\(\)/);
+});
