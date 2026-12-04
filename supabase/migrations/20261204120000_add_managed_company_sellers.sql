@@ -714,3 +714,63 @@ end
 $$;
 revoke all on function public.create_company_workspace(text) from public, anon;
 grant execute on function public.create_company_workspace(text) to authenticated;
+
+-- Réapprovisionnement atomique du stock partagé, autorisé aux membres actifs.
+create or replace function public.add_company_stock(
+  p_company_id uuid,
+  p_product_id uuid,
+  p_quantity numeric,
+  p_unit_cost numeric default 0,
+  p_reference text default null,
+  p_notes text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_role text;
+  v_product public.products%rowtype;
+  v_new_quantity numeric(14,3);
+  v_reference text := nullif(trim(coalesce(p_reference,'')), '');
+  v_notes text := nullif(trim(coalesce(p_notes,'')), '');
+begin
+  if auth.uid() is null then raise exception 'Authentification requise'; end if;
+  v_role := public.company_role(p_company_id);
+  if coalesce(v_role,'') not in ('owner','director','seller') then
+    raise exception 'Accès à cette boutique refusé';
+  end if;
+  if p_quantity is null or p_quantity <= 0 or p_quantity > 1000000 then
+    raise exception 'Quantité de réapprovisionnement invalide';
+  end if;
+  if p_unit_cost is null or p_unit_cost < 0 then raise exception 'Coût unitaire invalide'; end if;
+  if length(coalesce(v_reference,'')) > 120 or length(coalesce(v_notes,'')) > 500 then
+    raise exception 'Référence ou note trop longue';
+  end if;
+
+  select * into v_product
+  from public.products
+  where id=p_product_id and company_id=p_company_id and active=true
+  for update;
+  if not found then raise exception 'Produit introuvable dans cette boutique'; end if;
+
+  v_new_quantity := v_product.quantity + p_quantity;
+  update public.products set quantity=v_new_quantity, updated_at=now()
+  where id=p_product_id and company_id=p_company_id;
+
+  insert into public.stock_movements(
+    user_id,product_id,company_id,movement_type,quantity,unit_cost,reference,notes
+  ) values (
+    auth.uid(),p_product_id,p_company_id,'purchase',p_quantity,p_unit_cost,
+    v_reference,v_notes
+  );
+
+  return jsonb_build_object(
+    'product_id',p_product_id,'product_name',v_product.name,
+    'added_quantity',p_quantity,'new_quantity',v_new_quantity
+  );
+end
+$$;
+revoke all on function public.add_company_stock(uuid,uuid,numeric,numeric,text,text) from public, anon;
+grant execute on function public.add_company_stock(uuid,uuid,numeric,numeric,text,text) to authenticated;
