@@ -20,12 +20,25 @@ create function storage.foldername(name text) returns text[]
 language sql immutable
 as $body$ select (string_to_array(name, '/'))[1:greatest(array_length(string_to_array(name, '/'),1)-1,0)] $body$;
 alter table storage.objects enable row level security;
+
 grant usage on schema storage to authenticated;
 grant select,insert,update,delete on storage.objects to authenticated;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid
 language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create function auth.jwt() returns jsonb
+language sql stable
+as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+insert into storage.buckets(id,name,public)
+values ('user-documents','user-documents',false)
+on conflict (id) do nothing;
+create policy "Users upload own document files"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'user-documents'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
 

@@ -3,14 +3,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download } from "lucide-react";
+import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download, FileText, Crown, UserRound } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 import { notifyUser } from "@/lib/notifications";
 
 type Company = { id: string; name: string; owner_id: string };
 type Product = { id: string; name: string; sku: string | null; quantity: number; sale_price: number; unit: string; image_url?: string | null };
 type Sale = { id: string; sale_number: string; seller_id: string; total: number; status: string; created_at: string; invoice_id?: string | null };
+type Quote = { id: string; invoice_number: string; total: number; status: string; issue_date: string };
 type Membership = { user_id: string; role: "owner" | "director" | "seller"; active: boolean };
+type SellerMember = { id: string; name: string; role: "owner" | "director" | "seller"; active: boolean; phone: string | null; login_email: string | null; created_at: string; deleted_at: string | null };
+type SellerCredentials = { email: string; password: string };
 
 const money = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(n) || 0) + " FCFA";
 
@@ -21,18 +24,24 @@ export default function CompanySalesPage() {
   const [role, setRole] = useState<Membership["role"] | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
-  const [members, setMembers] = useState<Membership[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [members, setMembers] = useState<SellerMember[]>([]);
+  const [memberName, setMemberName] = useState("");
+  const [memberPhone, setMemberPhone] = useState("");
+  const [sellerCredentials, setSellerCredentials] = useState<SellerCredentials | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const setMessage = useCallback((message: string) => notifyUser(message), []);
   const [companyName, setCompanyName] = useState("");
-  const [memberId, setMemberId] = useState("");
-  const [memberRole, setMemberRole] = useState<"seller" | "director">("seller");
   const [productName, setProductName] = useState("");
   const [productSku, setProductSku] = useState("");
   const [productQty, setProductQty] = useState("0");
   const [productPrice, setProductPrice] = useState("0");
   const [productImage, setProductImage] = useState<File | null>(null);
+  const [restockProduct, setRestockProduct] = useState("");
+  const [restockQuantity, setRestockQuantity] = useState("1");
+  const [restockUnitCost, setRestockUnitCost] = useState("0");
+  const [restockReference, setRestockReference] = useState("");
   const [selectedProduct, setSelectedProduct] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [cart, setCart] = useState<Array<{ product_id: string; quantity: number }>>([]);
@@ -48,14 +57,14 @@ export default function CompanySalesPage() {
     const { data: membership, error: membershipError } = await db
       .from("company_memberships").select("company_id,role,active").eq("user_id", uid).eq("active", true).limit(1).maybeSingle();
     if (membershipError) throw membershipError;
-    if (!membership) { setCompany(null); setRole(null); setProducts([]); setSales([]); setMembers([]); return; }
-    const [{ data: c, error: ce }, { data: p, error: pe }, { data: s, error: se }, { data: m, error: me }] = await Promise.all([
+    if (!membership) { setCompany(null); setRole(null); setProducts([]); setSales([]); setQuotes([]); setMembers([]); return; }
+    const [{ data: c, error: ce }, { data: p, error: pe }, { data: s, error: se }, { data: q, error: qe }] = await Promise.all([
       db.from("companies").select("id,name,owner_id").eq("id", membership.company_id).single(),
       db.from("products").select("id,name,sku,quantity,sale_price,unit,image_url").eq("company_id", membership.company_id).eq("active", true).order("name"),
       db.from("company_sales").select("id,sale_number,seller_id,total,status,created_at,invoice_id").eq("company_id", membership.company_id).order("created_at", { ascending: false }).limit(100),
-      db.from("company_memberships").select("user_id,role,active").eq("company_id", membership.company_id).eq("active", true).order("created_at")
+      db.from("invoices").select("id,invoice_number,total,status,issue_date").eq("company_id", membership.company_id).eq("document_type", "quote").order("created_at", { ascending: false }).limit(100)
     ]);
-    if (ce || pe || se || me) throw ce || pe || se || me;
+    if (ce || pe || se || qe) throw ce || pe || se || qe;
     setCompany(c as Company);
     setRole(membership.role);
     const productsWithImages = await Promise.all(((p ?? []) as Product[]).map(async product => {
@@ -65,7 +74,12 @@ export default function CompanySalesPage() {
     }));
     setProducts(productsWithImages);
     setSales((s ?? []) as Sale[]);
-    setMembers((m ?? []) as Membership[]);
+    setQuotes((q ?? []) as Quote[]);
+    if (membership.role === "owner") {
+      const { data: memberData, error: memberError } = await db.functions.invoke("seller-admin", { body: { action: "list", company_id: membership.company_id } });
+      if (memberError) throw memberError;
+      setMembers((memberData?.members ?? []) as SellerMember[]);
+    } else setMembers([]);
   }, [db]);
 
   const refresh = useCallback(async () => {
@@ -80,7 +94,8 @@ export default function CompanySalesPage() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const canManage = role === "owner" || role === "director";
+  const canManageSellers = role === "owner";
+  const canAddProducts = role === "owner" || role === "director" || role === "seller";
   const cartTotal = useMemo(() => cart.reduce((sum, line) => {
     const product = products.find(p => p.id === line.product_id);
     return sum + (product ? Number(product.sale_price) * line.quantity : 0);
@@ -98,17 +113,71 @@ export default function CompanySalesPage() {
 
   async function addMember(e: React.FormEvent) {
     e.preventDefault();
-    if (!db || !company || !memberId.trim()) return;
+    if (!db || !company || !memberName.trim() || !memberPhone.trim()) return;
+    setBusy(true); setMessage(""); setSellerCredentials(null);
+    const { data, error } = await db.functions.invoke("seller-admin", {
+      body: { action: "create", company_id: company.id, name: memberName.trim(), phone: memberPhone.trim() }
+    });
+    if (error) setMessage(error.message || "Impossible de créer le compte vendeur.");
+    else if (data?.credentials?.email && data?.credentials?.password) {
+      setSellerCredentials(data.credentials as SellerCredentials);
+      setMemberName(""); setMemberPhone("");
+      setMessage("Compte vendeur créé. Copiez les identifiants maintenant : le mot de passe ne sera plus affiché ensuite.");
+      await refresh();
+    } else setMessage(data?.error || "La création du compte n’a pas abouti.");
+    setBusy(false);
+  }
+
+  async function removeMember(member: SellerMember) {
+    if (!db || !company || !confirm("Supprimer définitivement l’accès de " + member.name + " à cette boutique ? Ses anciennes ventes et factures seront conservées.")) return;
     setBusy(true); setMessage("");
-    const { error } = await db.rpc("add_company_member", { p_company_id: company.id, p_user_id: memberId.trim(), p_role: memberRole });
-    setMessage(error ? error.message : "Membre ajouté à l’entreprise.");
-    if (!error) { setMemberId(""); await refresh(); }
+    const { data, error } = await db.functions.invoke("seller-admin", {
+      body: { action: "remove", company_id: company.id, user_id: member.id }
+    });
+    if (error || !data?.success) setMessage(data?.error || error?.message || "La suppression a échoué.");
+    else { setMessage(data?.warning || ("Accès de " + member.name + " révoqué définitivement.")); await refresh(); }
+    setBusy(false);
+  }
+
+  async function resetMemberPassword(member: SellerMember) {
+    if (!db || !company || !confirm("Générer un nouveau mot de passe pour " + member.name + " ? L’ancien mot de passe ne fonctionnera plus.")) return;
+    setBusy(true); setMessage(""); setSellerCredentials(null);
+    const { data, error } = await db.functions.invoke("seller-admin", {
+      body: { action: "reset", company_id: company.id, user_id: member.id }
+    });
+    if (error || !data?.credentials) setMessage(data?.error || error?.message || "Le renouvellement a échoué.");
+    else setSellerCredentials(data.credentials as SellerCredentials);
+    setBusy(false);
+  }
+
+  async function restockStock(e: React.FormEvent) {
+    e.preventDefault();
+    if (!db || !company || !restockProduct) return;
+    const qty = Number(restockQuantity);
+    const cost = Number(restockUnitCost);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) {
+      setMessage("Vérifiez la quantité et le coût unitaire.");
+      return;
+    }
+    setBusy(true); setMessage("");
+    const { data, error } = await db.rpc("add_company_stock", {
+      p_company_id: company.id, p_product_id: restockProduct,
+      p_quantity: qty, p_unit_cost: cost,
+      p_reference: restockReference.trim() || null, p_notes: null
+    });
+    if (error) setMessage(error.message);
+    else {
+      const result = data as { product_name?: string; new_quantity?: number };
+      setMessage("Stock réapprovisionné : " + (result.product_name ?? "Produit") + " — nouvelle quantité : " + result.new_quantity);
+      setRestockQuantity("1"); setRestockUnitCost("0"); setRestockReference("");
+      await refresh();
+    }
     setBusy(false);
   }
 
   async function addProduct(e: React.FormEvent) {
     e.preventDefault();
-    if (!db || !company || !userId || !canManage) return;
+    if (!db || !company || !userId || !canAddProducts) return;
     const qty = Number(productQty), price = Number(productPrice);
     if (!productName.trim() || !Number.isFinite(qty) || qty < 0 || !Number.isFinite(price) || price < 0) { setMessage("Vérifiez le nom, le stock et le prix."); return; }
     if (productImage && (!["image/jpeg","image/png","image/webp"].includes(productImage.type) || productImage.size > 5 * 1024 * 1024)) {
@@ -178,6 +247,50 @@ export default function CompanySalesPage() {
     } finally { setBusy(false); }
   }
 
+  async function downloadQuote(quote: Quote) {
+    if (!db) return;
+    const { data: session } = await db.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) { setMessage("Votre session a expiré. Reconnectez-vous."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/company-quotes/" + quote.id + "/pdf", {
+        method: "GET", headers: { Authorization: "Bearer " + token }
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({})) as { error?: string };
+        setMessage(payload.error ?? "Le devis n'a pas pu être téléchargé.");
+      } else {
+        const blob = await response.blob();
+        const fileName = response.headers.get("x-generated-file-name") ?? ("Devis-" + quote.invoice_number + ".pdf");
+        const fileId = response.headers.get("x-generated-file-id");
+        if (fileId) window.dispatchEvent(new CustomEvent("myteck:file-ready", { detail: { id: fileId, fileName, title: "Votre devis est prêt", message: fileName + " a été exporté avec succès." } }));
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a"); anchor.href = url; anchor.download = fileName;
+        document.body.appendChild(anchor); anchor.click(); anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+    } catch { setMessage("Connexion interrompue pendant le téléchargement du devis."); }
+    finally { setBusy(false); }
+  }
+
+  async function createQuote() {
+    if (!db || !company || !cart.length) return;
+    setBusy(true); setMessage("");
+    const { data, error } = await db.rpc("record_company_quote", {
+      p_company_id: company.id, p_items: cart,
+      p_customer_name: customerName.trim() || null,
+      p_customer_phone: customerPhone.trim() || null
+    });
+    if (error) setMessage(error.message);
+    else {
+      const result = data as { quote_number?: string; total?: number };
+      setMessage("Devis enregistré : " + (result.quote_number ?? "") + " — " + money(Number(result.total)));
+      setCart([]); setSaleRequestKey(null); await refresh();
+    }
+    setBusy(false);
+  }
+
   async function confirmSale() {
     if (!db || !company || !cart.length) return;
     setBusy(true); setMessage("");
@@ -203,7 +316,7 @@ export default function CompanySalesPage() {
 
   return <main className="studio-page">
     <header className="studio-header">
-      <Link href="/gestion" className="studio-back"><ArrowLeft size={17} /> Gestion</Link>
+      {role === "seller" ? <span className="studio-back">Espace vendeur</span> : <Link href="/gestion" className="studio-back"><ArrowLeft size={17} /> Gestion</Link>}
       <div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div>
       <span className="studio-pill">Ventes d’entreprise</span>
     </header>
@@ -226,16 +339,27 @@ export default function CompanySalesPage() {
             <div className="stat"><div><div className="stat-label">Total visible</div><div className="stat-value">{money(sales.filter(s => s.status === "completed").reduce((n, s) => n + Number(s.total), 0))}</div></div><Users /></div>
           </div>
         </section>
-        {canManage && <section className="studio-card">
-          <div className="studio-card-title"><div><h2>Ajouter un membre</h2><p>Utilisez l’identifiant utilisateur Supabase du membre déjà inscrit.</p></div><Users /></div>
+        {canManageSellers && <section className="studio-card">
+          <div className="studio-card-title"><div><h2>Équipe de la boutique</h2><p>Créez les accès des vendeurs sans adresse e-mail réelle ni identifiant technique à saisir.</p></div><Users /></div>
           <form className="cv-fields" onSubmit={addMember}>
-            <label className="wide">Identifiant utilisateur (UUID)<input value={memberId} onChange={e => setMemberId(e.target.value)} required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></label>
-            <label>Rôle<select value={memberRole} onChange={e => setMemberRole(e.target.value as "seller" | "director")}><option value="seller">Vendeur</option>{role === "owner" && <option value="director">Directeur</option>}</select></label>
-            <div className="wide"><button className="studio-primary" disabled={busy}><Plus size={16} /> Ajouter le membre</button></div>
+            <label>Nom du vendeur<input value={memberName} onChange={e => setMemberName(e.target.value)} minLength={2} maxLength={80} required placeholder="Ex. Anthony" /></label>
+            <label>Téléphone<input type="tel" value={memberPhone} onChange={e => setMemberPhone(e.target.value)} minLength={6} maxLength={24} required placeholder="+237 6…" /></label>
+            <div className="wide"><button className="studio-primary" disabled={busy}><Plus size={16} /> Créer le compte vendeur</button></div>
           </form>
-          <div className="docs-panel">{members.map(m => <div className="doc-row" key={m.user_id}><div className="doc-info"><strong>{m.role === "owner" ? "Propriétaire" : m.role === "director" ? "Directeur" : "Vendeur"}</strong><span>{m.user_id}</span></div><span className="status">Actif</span></div>)}</div>
+          {sellerCredentials && <div className="notice" role="status">
+            <strong>Identifiants à remettre au vendeur</strong>
+            <p>Identifiant : <b>{sellerCredentials.email}</b></p>
+            <p>Mot de passe : <b>{sellerCredentials.password}</b></p>
+            <button type="button" className="studio-secondary" onClick={() => { void navigator.clipboard?.writeText("Identifiant : " + sellerCredentials.email + "\nMot de passe : " + sellerCredentials.password); setMessage("Identifiants copiés."); }}>Copier les identifiants</button>
+            <button type="button" className="studio-secondary" onClick={() => setSellerCredentials(null)}>Masquer</button>
+          </div>}
+          <div className="docs-panel">{members.map(m => <div className="doc-row" key={m.id} style={{flexWrap:"wrap"}}>
+            {m.role === "owner" ? <Crown size={17} aria-label="Propriétaire" /> : m.role === "seller" ? <UserRound size={17} aria-label="Vendeur" /> : <Users size={17} aria-label="Directeur" />}<div className="doc-info"><strong>{m.name}</strong><span>{m.role === "owner" ? "Propriétaire" : m.role === "director" ? "Directeur" : "Vendeur"} · {m.phone || "Téléphone non renseigné"} · {m.login_email || "Identifiant interne non disponible"}</span></div>
+            <span className="status">{m.active ? "Actif" : "Supprimé"}</span>
+            {m.role === "seller" && m.active && <><button className="studio-secondary" disabled={busy} onClick={() => void resetMemberPassword(m)}>Réinitialiser</button><button className="studio-secondary" disabled={busy} onClick={() => void removeMember(m)}>Supprimer</button></>}
+          </div>)}</div>
         </section>}
-        {canManage && <section className="studio-card">
+        {canAddProducts && <section className="studio-card">
           <div className="studio-card-title"><div><h2>Ajouter un produit au stock commun</h2><p>Les vendeurs pourront immédiatement le proposer.</p></div><Package /></div>
           <form className="cv-fields" onSubmit={addProduct}>
             <label>Nom<input value={productName} onChange={e => setProductName(e.target.value)} required /></label>
@@ -254,6 +378,16 @@ export default function CompanySalesPage() {
             <strong>{p.quantity} {p.unit}</strong>
           </div>)}{products.length === 0 && <p className="empty">Aucun produit dans le stock partagé.</p>}</div>
         </section>
+        {canAddProducts && <section className="studio-card">
+          <div className="studio-card-title"><div><h2>Réapprovisionner le stock</h2><p>Ajoutez une entrée de stock. Le mouvement est enregistré dans l’historique.</p></div><Package /></div>
+          <form className="cv-fields" onSubmit={restockStock}>
+            <label className="wide">Produit<select value={restockProduct} onChange={e => setRestockProduct(e.target.value)} required><option value="">Sélectionner un produit</option>{products.map(p => <option key={p.id} value={p.id}>{p.name} — {p.quantity} {p.unit}</option>)}</select></label>
+            <label>Quantité ajoutée<input type="number" min="0.001" step="0.001" value={restockQuantity} onChange={e => setRestockQuantity(e.target.value)} required /></label>
+            <label>Coût unitaire (FCFA)<input type="number" min="0" step="1" value={restockUnitCost} onChange={e => setRestockUnitCost(e.target.value)} required /></label>
+            <label className="wide">Référence (facultatif)<input value={restockReference} onChange={e => setRestockReference(e.target.value)} maxLength={120} placeholder="Bon d’entrée, fournisseur…" /></label>
+            <div className="wide"><button className="studio-primary" disabled={busy || !products.length}><Plus size={16} /> Ajouter au stock</button></div>
+          </form>
+        </section>}
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Enregistrer une vente</h2><p>Le prix est recalculé côté serveur et le stock est décrémenté dans une transaction atomique.</p></div><ShoppingCart /></div>
           <form className="cv-fields" onSubmit={addToCart}>
@@ -270,11 +404,15 @@ export default function CompanySalesPage() {
             {cart.map((line, index) => { const p = products.find(x => x.id === line.product_id); return <div className="doc-row" key={index}><div className="doc-info"><strong>{p?.name ?? "Produit"}</strong><span>{line.quantity} × {money(Number(p?.sale_price ?? 0))}</span></div><strong>{money(line.quantity * Number(p?.sale_price ?? 0))}</strong><button className="studio-secondary" onClick={() => { setCart(old => old.filter((_, i) => i !== index)); setSaleRequestKey(null); }}>Retirer</button></div>; })}
             {cart.length === 0 && <p className="empty">Ajoutez un produit pour préparer une vente.</p>}
           </div>
-          <div className="section-head"><strong>Total : {money(cartTotal)}</strong><button className="studio-primary" disabled={busy || cart.length === 0} onClick={() => void confirmSale()}>{busy ? "Confirmation…" : "Confirmer la vente"}</button></div>
+          <div className="section-head"><strong>Total : {money(cartTotal)}</strong><div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"}}><button className="studio-secondary" disabled={busy || cart.length === 0} onClick={() => void createQuote()}>Créer un devis</button><button className="studio-primary" disabled={busy || cart.length === 0} onClick={() => void confirmSale()}>{busy ? "Confirmation…" : "Confirmer la vente"}</button></div></div>
+        </section>
+        <section className="studio-card">
+          <div className="studio-card-title"><div><h2>Devis de la boutique</h2><p>Les vendeurs consultent leurs devis ; le propriétaire dispose de la vue globale.</p></div><FileText /></div>
+          <div className="docs-panel">{quotes.map(q => <div className="doc-row" key={q.id} style={{flexWrap:"wrap"}}><div className="doc-info"><strong>{q.invoice_number}</strong><span>{new Date(q.issue_date).toLocaleDateString("fr-FR")} · Devis</span></div><strong>{money(Number(q.total))}</strong><span className="status">{q.status === "draft" ? "Brouillon" : q.status}</span><button className="studio-secondary" disabled={busy} onClick={() => void downloadQuote(q)}><Download size={15} /> PDF</button></div>)}{quotes.length === 0 && <p className="empty">Aucun devis enregistré.</p>}</div>
         </section>
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Historique des ventes</h2><p>Un vendeur ne voit que ses ventes ; les responsables voient toute l’entreprise.</p></div><RefreshCw /></div>
-          <div className="docs-panel">{sales.map(s => <div className="doc-row" key={s.id}><div className="doc-info"><strong>{s.sale_number}</strong><span>{new Date(s.created_at).toLocaleString("fr-FR")} · {s.seller_id === userId ? "Votre vente" : "Vente d’un membre"}</span></div><strong>{money(Number(s.total))}</strong><span className="status">{s.status === "completed" ? "Confirmée" : "Annulée"}</span>{s.status === "completed" && <button className="studio-secondary" disabled={busy || !s.invoice_id} onClick={() => void downloadInvoice(s)}><Download size={15} /> Facture PDF</button>}</div>)}{sales.length === 0 && <p className="empty">Aucune vente enregistrée.</p>}</div>
+          <div className="docs-panel">{sales.map(s => <div className="doc-row" key={s.id} style={{flexWrap:"wrap"}}><div className="doc-info"><strong>{s.sale_number}</strong><span>{new Date(s.created_at).toLocaleString("fr-FR")} · {s.seller_id === userId ? "Votre vente" : "Vente d’un membre"}</span></div><strong>{money(Number(s.total))}</strong><span className="status">{s.status === "completed" ? "Confirmée" : "Annulée"}</span>{s.status === "completed" && <button className="studio-secondary" disabled={busy || !s.invoice_id} onClick={() => void downloadInvoice(s)}><Download size={15} /> Facture PDF</button>}</div>)}{sales.length === 0 && <p className="empty">Aucune vente enregistrée.</p>}</div>
         </section>
       </>}
     </section>
