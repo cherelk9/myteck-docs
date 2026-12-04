@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import { makeInvoicePdf } from "@/lib/invoice-pdf.mjs";
+import { makeBrandedDocumentPdf } from "@/lib/branded-document-pdf.mjs";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -20,8 +20,8 @@ export async function POST(request:Request){
   const db=createClient(url,key,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data:auth,error:authError}=await db.auth.getUser(token);
   if(authError||!auth.user)return NextResponse.json({error:"Session invalide."},{status:401});
-  const lines=[title.toUpperCase(),"Document créé avec MyTeck Docs","Date d’export : "+new Date().toLocaleString("fr-FR",{timeZone:"Africa/Douala"}),"",...content.replace(/\r/g,"").split("\n").slice(0,900)];
-  const pdf=makeInvoicePdf(lines);
+  const exportContent=["Date d’export : "+new Date().toLocaleString("fr-FR",{timeZone:"Africa/Douala"}),"",...content.replace(/\r/g,"").split("\n").slice(0,900)].join("\n");
+  const pdf=makeBrandedDocumentPdf({title,content:exportContent});
   const fileId=randomUUID(),fileName=(title.replace(/[^\p{L}\p{N}_-]+/gu,"-").replace(/^-|-$/g,"").slice(0,90)||"Document")+".pdf";
   const storagePath=auth.user.id+"/"+fileId+".pdf";
   const {error:uploadError}=await db.storage.from("user-documents").upload(storagePath,pdf,{contentType:"application/pdf",upsert:false});
