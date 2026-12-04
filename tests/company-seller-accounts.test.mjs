@@ -13,6 +13,7 @@ test("seller administration is restricted to the active company owner", () => {
   assert.match(source, /@myteck\.invalid/);
   assert.match(source, /app_metadata: \{ account_type: "company_seller"/);
   assert.match(source, /ban_duration: "876000h"/);
+  assert.match(source, /Deno\.env\.get\("SUPABASE_SERVICE_ROLE_KEY"\)/);
   assert.match(source, /active: false, deleted_at:/);
   assert.doesNotMatch(source, /service_role.*NEXT_PUBLIC/i);
 });
@@ -22,6 +23,7 @@ test("database migration scopes seller access and retains company history", () =
   assert.match(sql, /company_memberships[\s\S]*add column if not exists deleted_at/);
   assert.match(sql, /company_role\(company_id\) in \('owner','director','seller'\)/);
   assert.match(sql, /record_company_quote/);
+  assert.match(sql, /add_company_stock/);
   assert.match(sql, /Seul le propriétaire peut gérer les membres/);
   assert.match(sql, /create_invoice_for_company_sale/);
 });
@@ -41,6 +43,7 @@ test("company sales workspace exposes owner seller management and quote workflow
   assert.match(page, /action: "remove"/);
   assert.match(page, /action: "reset"/);
   assert.match(page, /canAddProducts/);
+  assert.match(page, /add_company_stock/);
   assert.match(page, /record_company_quote/);
   assert.match(page, /downloadQuote/);
   assert.doesNotMatch(page, /Identifiant utilisateur \(UUID\)/);
