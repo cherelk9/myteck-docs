@@ -60,6 +60,8 @@ test("the notification dispatcher emits one typed event and distinguishes errors
   assert.match(notifications, /inferNotificationKind/);
   assert.match(notifications, /"error"/);
   assert.match(notifications, /"success"/);
+  assert.match(notifications, /ne correspondent pas/);
+  assert.match(notifications, /doit contenir/);
 });
 
 test("password recovery no longer renders a competing inline notification", () => {
