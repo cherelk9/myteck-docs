@@ -131,7 +131,7 @@ export default function CompanySalesPage() {
       body: { action: "remove", company_id: company.id, user_id: member.id }
     });
     if (error || !data?.success) setMessage(data?.error || error?.message || "La suppression a échoué.");
-    else { setMessage("Accès de " + member.name + " révoqué définitivement."); await refresh(); }
+    else { setMessage(data?.warning || ("Accès de " + member.name + " révoqué définitivement.")); await refresh(); }
     setBusy(false);
   }
 
