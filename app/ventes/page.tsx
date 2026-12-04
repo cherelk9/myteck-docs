@@ -11,6 +11,8 @@ type Company = { id: string; name: string; owner_id: string };
 type Product = { id: string; name: string; sku: string | null; quantity: number; sale_price: number; unit: string; image_url?: string | null };
 type Sale = { id: string; sale_number: string; seller_id: string; total: number; status: string; created_at: string; invoice_id?: string | null };
 type Membership = { user_id: string; role: "owner" | "director" | "seller"; active: boolean };
+type SellerMember = { id: string; name: string; role: "owner" | "director" | "seller"; active: boolean; phone: string | null; login_email: string | null; created_at: string; deleted_at: string | null };
+type SellerCredentials = { email: string; password: string };
 
 const money = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(n) || 0) + " FCFA";
 
@@ -21,7 +23,10 @@ export default function CompanySalesPage() {
   const [role, setRole] = useState<Membership["role"] | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
-  const [members, setMembers] = useState<Membership[]>([]);
+  const [members, setMembers] = useState<SellerMember[]>([]);
+  const [memberName, setMemberName] = useState("");
+  const [memberPhone, setMemberPhone] = useState("");
+  const [sellerCredentials, setSellerCredentials] = useState<SellerCredentials | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const setMessage = useCallback((message: string) => notifyUser(message), []);
@@ -53,7 +58,7 @@ export default function CompanySalesPage() {
       db.from("companies").select("id,name,owner_id").eq("id", membership.company_id).single(),
       db.from("products").select("id,name,sku,quantity,sale_price,unit,image_url").eq("company_id", membership.company_id).eq("active", true).order("name"),
       db.from("company_sales").select("id,sale_number,seller_id,total,status,created_at,invoice_id").eq("company_id", membership.company_id).order("created_at", { ascending: false }).limit(100),
-      db.from("company_memberships").select("user_id,role,active").eq("company_id", membership.company_id).eq("active", true).order("created_at")
+      Promise.resolve({ data: [], error: null })
     ]);
     if (ce || pe || se || me) throw ce || pe || se || me;
     setCompany(c as Company);
@@ -65,7 +70,11 @@ export default function CompanySalesPage() {
     }));
     setProducts(productsWithImages);
     setSales((s ?? []) as Sale[]);
-    setMembers((m ?? []) as Membership[]);
+    if (membership.role === "owner") {
+      const { data: memberData, error: memberError } = await db.functions.invoke("seller-admin", { body: { action: "list", company_id: membership.company_id } });
+      if (memberError) throw memberError;
+      setMembers((memberData?.members ?? []) as SellerMember[]);
+    } else setMembers([]);
   }, [db]);
 
   const refresh = useCallback(async () => {
@@ -81,6 +90,8 @@ export default function CompanySalesPage() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const canManage = role === "owner" || role === "director";
+  const canManageSellers = role === "owner";
+  const canAddProducts = role === "owner" || role === "director" || role === "seller";
   const cartTotal = useMemo(() => cart.reduce((sum, line) => {
     const product = products.find(p => p.id === line.product_id);
     return sum + (product ? Number(product.sale_price) * line.quantity : 0);
@@ -98,17 +109,46 @@ export default function CompanySalesPage() {
 
   async function addMember(e: React.FormEvent) {
     e.preventDefault();
-    if (!db || !company || !memberId.trim()) return;
+    if (!db || !company || !memberName.trim() || !memberPhone.trim()) return;
+    setBusy(true); setMessage(""); setSellerCredentials(null);
+    const { data, error } = await db.functions.invoke("seller-admin", {
+      body: { action: "create", company_id: company.id, name: memberName.trim(), phone: memberPhone.trim() }
+    });
+    if (error) setMessage(error.message || "Impossible de créer le compte vendeur.");
+    else if (data?.credentials?.email && data?.credentials?.password) {
+      setSellerCredentials(data.credentials as SellerCredentials);
+      setMemberName(""); setMemberPhone("");
+      setMessage("Compte vendeur créé. Copiez les identifiants maintenant : le mot de passe ne sera plus affiché ensuite.");
+      await refresh();
+    } else setMessage(data?.error || "La création du compte n’a pas abouti.");
+    setBusy(false);
+  }
+
+  async function removeMember(member: SellerMember) {
+    if (!db || !company || !confirm("Supprimer définitivement l’accès de " + member.name + " à cette boutique ? Ses anciennes ventes et factures seront conservées.")) return;
     setBusy(true); setMessage("");
-    const { error } = await db.rpc("add_company_member", { p_company_id: company.id, p_user_id: memberId.trim(), p_role: memberRole });
-    setMessage(error ? error.message : "Membre ajouté à l’entreprise.");
-    if (!error) { setMemberId(""); await refresh(); }
+    const { data, error } = await db.functions.invoke("seller-admin", {
+      body: { action: "remove", company_id: company.id, user_id: member.id }
+    });
+    if (error || !data?.success) setMessage(data?.error || error?.message || "La suppression a échoué.");
+    else { setMessage("Accès de " + member.name + " révoqué définitivement."); await refresh(); }
+    setBusy(false);
+  }
+
+  async function resetMemberPassword(member: SellerMember) {
+    if (!db || !company || !confirm("Générer un nouveau mot de passe pour " + member.name + " ? L’ancien mot de passe ne fonctionnera plus.")) return;
+    setBusy(true); setMessage(""); setSellerCredentials(null);
+    const { data, error } = await db.functions.invoke("seller-admin", {
+      body: { action: "reset", company_id: company.id, user_id: member.id }
+    });
+    if (error || !data?.credentials) setMessage(data?.error || error?.message || "Le renouvellement a échoué.");
+    else setSellerCredentials(data.credentials as SellerCredentials);
     setBusy(false);
   }
 
   async function addProduct(e: React.FormEvent) {
     e.preventDefault();
-    if (!db || !company || !userId || !canManage) return;
+    if (!db || !company || !userId || !canAddProducts) return;
     const qty = Number(productQty), price = Number(productPrice);
     if (!productName.trim() || !Number.isFinite(qty) || qty < 0 || !Number.isFinite(price) || price < 0) { setMessage("Vérifiez le nom, le stock et le prix."); return; }
     if (productImage && (!["image/jpeg","image/png","image/webp"].includes(productImage.type) || productImage.size > 5 * 1024 * 1024)) {
@@ -203,7 +243,7 @@ export default function CompanySalesPage() {
 
   return <main className="studio-page">
     <header className="studio-header">
-      <Link href="/gestion" className="studio-back"><ArrowLeft size={17} /> Gestion</Link>
+      {role === "seller" ? <span className="studio-back">Espace vendeur</span> : <Link href="/gestion" className="studio-back"><ArrowLeft size={17} /> Gestion</Link>}
       <div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div>
       <span className="studio-pill">Ventes d’entreprise</span>
     </header>
@@ -226,16 +266,27 @@ export default function CompanySalesPage() {
             <div className="stat"><div><div className="stat-label">Total visible</div><div className="stat-value">{money(sales.filter(s => s.status === "completed").reduce((n, s) => n + Number(s.total), 0))}</div></div><Users /></div>
           </div>
         </section>
-        {canManage && <section className="studio-card">
-          <div className="studio-card-title"><div><h2>Ajouter un membre</h2><p>Utilisez l’identifiant utilisateur Supabase du membre déjà inscrit.</p></div><Users /></div>
+        {canManageSellers && <section className="studio-card">
+          <div className="studio-card-title"><div><h2>Équipe de la boutique</h2><p>Créez les accès des vendeurs sans adresse e-mail réelle ni identifiant technique à saisir.</p></div><Users /></div>
           <form className="cv-fields" onSubmit={addMember}>
-            <label className="wide">Identifiant utilisateur (UUID)<input value={memberId} onChange={e => setMemberId(e.target.value)} required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></label>
-            <label>Rôle<select value={memberRole} onChange={e => setMemberRole(e.target.value as "seller" | "director")}><option value="seller">Vendeur</option>{role === "owner" && <option value="director">Directeur</option>}</select></label>
-            <div className="wide"><button className="studio-primary" disabled={busy}><Plus size={16} /> Ajouter le membre</button></div>
+            <label>Nom du vendeur<input value={memberName} onChange={e => setMemberName(e.target.value)} minLength={2} maxLength={80} required placeholder="Ex. Anthony" /></label>
+            <label>Téléphone<input type="tel" value={memberPhone} onChange={e => setMemberPhone(e.target.value)} minLength={6} maxLength={24} required placeholder="+237 6…" /></label>
+            <div className="wide"><button className="studio-primary" disabled={busy}><Plus size={16} /> Créer le compte vendeur</button></div>
           </form>
-          <div className="docs-panel">{members.map(m => <div className="doc-row" key={m.user_id}><div className="doc-info"><strong>{m.role === "owner" ? "Propriétaire" : m.role === "director" ? "Directeur" : "Vendeur"}</strong><span>{m.user_id}</span></div><span className="status">Actif</span></div>)}</div>
+          {sellerCredentials && <div className="notice" role="status">
+            <strong>Identifiants à remettre au vendeur</strong>
+            <p>Identifiant : <b>{sellerCredentials.email}</b></p>
+            <p>Mot de passe : <b>{sellerCredentials.password}</b></p>
+            <button type="button" className="studio-secondary" onClick={() => { void navigator.clipboard?.writeText("Identifiant : " + sellerCredentials.email + "\nMot de passe : " + sellerCredentials.password); setMessage("Identifiants copiés."); }}>Copier les identifiants</button>
+            <button type="button" className="studio-secondary" onClick={() => setSellerCredentials(null)}>Masquer</button>
+          </div>}
+          <div className="docs-panel">{members.map(m => <div className="doc-row" key={m.id}>
+            <div className="doc-info"><strong>{m.name}</strong><span>{m.phone || "Téléphone non renseigné"} · {m.login_email || "Identifiant interne non disponible"}</span></div>
+            <span className="status">{m.active ? "Actif" : "Supprimé"}</span>
+            {m.role === "seller" && m.active && <><button className="studio-secondary" disabled={busy} onClick={() => void resetMemberPassword(m)}>Réinitialiser</button><button className="studio-secondary" disabled={busy} onClick={() => void removeMember(m)}>Supprimer</button></>}
+          </div>)}</div>
         </section>}
-        {canManage && <section className="studio-card">
+        {canAddProducts && <section className="studio-card">
           <div className="studio-card-title"><div><h2>Ajouter un produit au stock commun</h2><p>Les vendeurs pourront immédiatement le proposer.</p></div><Package /></div>
           <form className="cv-fields" onSubmit={addProduct}>
             <label>Nom<input value={productName} onChange={e => setProductName(e.target.value)} required /></label>
