@@ -1,7 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 
+const productionOrigin = "https://myteck-docs.cherel-ongouda.workers.dev";
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://myteck-docs.cherel-ongouda.workers.dev",
+  "Access-Control-Allow-Origin": productionOrigin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -70,11 +71,11 @@ Deno.serve(async (req) => {
 
   if (payload.action === "list") {
     const { data, error } = await admin.from("company_memberships")
-      .select("role,active,display_name,phone,login_email,created_at,deleted_at")
+      .select("id,role,active,display_name,phone,login_email,created_at,deleted_at")
       .eq("company_id", companyId).order("created_at", { ascending: true });
     if (error) return response({ error: "Impossible de charger la liste des membres." }, 500);
     return response({ members: (data || []).map((m) => ({
-      name: m.display_name || (m.role === "owner" ? "Propriétaire" : m.role === "director" ? "Directeur" : "Vendeur"),
+      id: m.id, name: m.display_name || (m.role === "owner" ? "Propriétaire" : m.role === "director" ? "Directeur" : "Vendeur"),
       role: m.role, active: m.active, phone: m.phone, login_email: m.login_email,
       created_at: m.created_at, deleted_at: m.deleted_at,
     })) });
@@ -107,12 +108,13 @@ Deno.serve(async (req) => {
   }
 
   if (payload.action === "remove") {
-    const userId = payload.user_id || "";
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
+    const membershipId = payload.user_id || "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(membershipId)) {
       return response({ error: "Vendeur invalide." }, 400);
     }
     const { data: seller, error: sellerError } = await admin.from("company_memberships")
-      .select("role,active").eq("company_id", companyId).eq("user_id", userId).maybeSingle();
+      .select("user_id,role,active").eq("company_id", companyId).eq("id", membershipId).maybeSingle();
+    const userId = seller?.user_id || "";
     if (sellerError || !seller || seller.role !== "seller" || !seller.active) return response({ error: "Vendeur actif introuvable." }, 404);
 
     const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
@@ -129,9 +131,10 @@ Deno.serve(async (req) => {
   }
 
   if (payload.action === "reset") {
-    const userId = payload.user_id || "";
+    const membershipId = payload.user_id || "";
     const { data: seller, error: sellerError } = await admin.from("company_memberships")
-      .select("role,active,login_email").eq("company_id", companyId).eq("user_id", userId).maybeSingle();
+      .select("user_id,role,active,login_email").eq("company_id", companyId).eq("id", membershipId).maybeSingle();
+    const userId = seller?.user_id || "";
     if (sellerError || !seller || seller.role !== "seller" || !seller.active || !seller.login_email) {
       return response({ error: "Vendeur actif introuvable." }, 404);
     }
