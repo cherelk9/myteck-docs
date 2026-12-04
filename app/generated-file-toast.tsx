@@ -133,7 +133,7 @@ export default function GeneratedFileToast() {
   if (!item) return null;
 
   return (
-    <aside className={"myteck-file-toast" + (leaving ? " is-leaving" : "")} role="status" aria-live="polite" aria-atomic="true">
+    <aside className={"myteck-file-toast" + (leaving ? " is-leaving" : "")} role={item.kind === "error" ? "alert" : "status"} aria-live={item.kind === "error" ? "assertive" : "polite"} aria-atomic="true">
       <span className={"myteck-file-toast-icon is-" + (item.kind ?? "file")} aria-hidden="true">{item.kind === "error" ? <X size={21} /> : item.kind === "success" ? <Check size={21} /> : <FileCheck2 size={21} />}</span>
       <span className="myteck-file-toast-copy">
         <strong>{item.title || "Document prêt"}</strong>
