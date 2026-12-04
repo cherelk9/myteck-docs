@@ -19,7 +19,6 @@ export default function GeneratedFileToast() {
 
   useEffect(() => {
     const unlockAudio = () => {
-      if (audioReadyRef.current) return;
       const AudioContextConstructor = window.AudioContext || (window as AudioContextWindow).webkitAudioContext;
       if (!AudioContextConstructor) return;
       try {
