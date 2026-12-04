@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import Link from "next/link";
-import Image as NextImage from "next/image";
+import NextImage from "next/image";
 import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw, ScanText } from "lucide-react";
 type PdfTextItem={str?:string;hasEOL?:boolean};
 type PdfPage={getTextContent():Promise<{items:PdfTextItem[]}>;getViewport(options:{scale:number}):{width:number;height:number};render(options:{canvasContext:CanvasRenderingContext2D;viewport:unknown}):{promise:Promise<void>}};
