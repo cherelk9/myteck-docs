@@ -242,7 +242,6 @@ export default function StudioPage() {
     ].join("\n");
     void exportPdfFile("CV-"+(name.trim().replace(/\s+/g,"-")||"MyTeck"),content);
   }
-  function escapeHtml(value:string) { return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string)); }
 
   function loadImage(file?:File) {
     if (!file) return;
