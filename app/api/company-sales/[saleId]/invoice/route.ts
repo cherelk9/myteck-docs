@@ -48,27 +48,33 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
 
   const verifyUrl = new URL("/api/invoices/verify", request.url);
   verifyUrl.searchParams.set("token", invoice.verification_token);
-  const verificationPath = "myteck-docs.vercel.app/v/" + invoice.verification_token;
+  const paymentLabels: Record<string, string> = {
+    cash: "Espèces",
+    mobile_money: "Mobile Money",
+    bank_transfer: "Virement bancaire",
+    card: "Carte bancaire",
+    other: "Autre"
+  };
+  const formatFcfa = (value: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(value) || 0) + " FCFA";
   const lines = [
     "FACTURE " + invoice.invoice_number,
     "Entreprise : " + (company?.name ?? "Entreprise"),
-    "Date : " + invoice.issue_date,
+    "Date : " + new Date(invoice.issue_date + "T12:00:00").toLocaleDateString("fr-FR", { timeZone: "Africa/Douala" }),
     "Heure de vente : " + new Date(sale.created_at).toLocaleString("fr-FR", { timeZone: "Africa/Douala" }),
-    "Client : " + (sale.customer_name || "Non renseigne"),
-    "Telephone : " + (sale.customer_phone || "Non renseigne"),
-    "Créé par : " + (creator?.full_name || "Utilisateur MyTeck Docs"),
-    "Mode de paiement : " + sale.payment_method,
-    "Reference paiement : " + (sale.payment_reference || "Aucune"),
-    "Montant encaisse : " + sale.amount_paid + " FCFA",
-    "Reste a payer : " + (Number(invoice.total) - Number(sale.amount_paid)) + " FCFA",
+    "Client : " + (sale.customer_name || "Client non renseigné"),
+    "Téléphone : " + (sale.customer_phone || "Non renseigné"),
+    "Créé par : " + (creator?.full_name || "Équipe MyTeck"),
+    "Mode de paiement : " + (paymentLabels[sale.payment_method] || "Autre"),
+    "Référence paiement : " + (sale.payment_reference || "Non renseignée"),
+    "Montant encaissé : " + formatFcfa(Number(sale.amount_paid)),
+    "Reste à payer : " + formatFcfa(Number(invoice.total) - Number(sale.amount_paid)),
     "----------------------------------------------",
-    ...items.map((item, index) => (index + 1) + ". " + item.description + " | " + item.quantity + " x " + item.unit_price + " = " + item.line_total + " FCFA"),
+    ...items.map((item, index) => (index + 1) + ". " + item.description + " | " + item.quantity + " x " + formatFcfa(Number(item.unit_price)) + " = " + formatFcfa(Number(item.line_total))),
     "----------------------------------------------",
-    "TOTAL : " + invoice.total + " " + invoice.currency,
-    "Statut : " + invoice.status,
-    "Lien de verification : " + verificationPath,
-    "Code de verification : " + invoice.verification_token,
-    "Document genere par MyTeck Docs"
+    "TOTAL : " + formatFcfa(Number(invoice.total)),
+    "Statut : " + (invoice.status === "paid" ? "Payée" : invoice.status === "partially_paid" ? "Partiellement payée" : "À régler"),
+    "Lien de verification : " + verifyUrl.toString(),
+    "Document généré par MyTeck Docs"
   ];
   const pdf = makeInvoicePdf(lines);
   const fileId = randomUUID();
