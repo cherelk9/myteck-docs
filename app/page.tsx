@@ -86,7 +86,7 @@ export default function Home(){
    if(payload.eventType==="INSERT"){
     const incoming=payload.new as Notice;
     setNotifications(current=>[incoming,...current.filter(item=>item.id!==incoming.id)]);
-    void playNotificationSound();
+    // Le son est géré par GeneratedFileToast pour éviter les doublons.
    }else if(payload.eventType==="DELETE"){
     const deleted=payload.old as Partial<Notice>;
     if(deleted.id)setNotifications(current=>current.filter(item=>item.id!==deleted.id));

@@ -78,9 +78,9 @@ test("Gestion mobile header stays inside its own responsive row", () => {
   assert.match(css, /\.gestion-header-start\{display:flex/);
 });
 
-test("Gestion tabs wrap into a complete grid on mobile instead of clipping the last tab", () => {
-  assert.match(css, /\.studio-tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:8px;overflow:visible/);
-  assert.match(css, /\.studio-tabs button\{width:100%;min-height:44px/);
+test("Gestion tabs preserve the original horizontal scrolling behavior on mobile", () => {
+  assert.match(css, /body:has\(\.gestion-header\) \.studio-tabs\{[\s\S]*?display:flex;[\s\S]*?flex-wrap:nowrap;[\s\S]*?overflow-x:auto/);
+  assert.match(css, /body:has\(\.gestion-header\) \.studio-tabs button\{[\s\S]*?flex:0 0 auto;[\s\S]*?white-space:nowrap/);
 });
 
 test("the PWA install action no longer overlays Gestion form fields on mobile", () => {
@@ -104,4 +104,23 @@ test("Gestion navigation keeps shared sales and downloads inside an exclusive le
   assert.match(gestion, /previousFocus\?\.focus\(\)/);
   assert.doesNotMatch(ventes, /gestion-drawer/);
   assert.doesNotMatch(downloads, /gestion-drawer/);
+});
+
+
+test("Studio keeps intelligent tools in a persistent vertical sidebar", () => {
+  assert.match(studio, /className="studio-tools-sidebar"/);
+  assert.match(studio, /className="studio-tabs studio-tools-nav"/);
+  for (const label of ["Assistant IA", "Traduction", "OCR", "Créateur de CV", "Retouche d’image"]) {
+    assert.ok(studio.includes(label), "missing sidebar item: " + label);
+  }
+  assert.match(css, /\.studio-layout\{display:grid;grid-template-columns:232px minmax\(0,1fr\)/);
+  assert.match(css, /\.studio-tools-nav\{display:flex;flex-direction:column/);
+});
+
+test("global notification sounds cover database inserts outside the dashboard and unlock on touch", () => {
+  assert.match(toast, /table: "notifications"/);
+  assert.match(toast, /event: "INSERT"/);
+  assert.match(toast, /playNotificationSound\(\)/);
+  assert.match(toast, /addEventListener\("touchstart", unlockAudio/);
+  assert.match(toast, /removeNotificationChannel\?\.\(\)/);
 });

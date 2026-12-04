@@ -16,25 +16,25 @@ export default function GeneratedFileToast() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioRef = useRef<AudioContext | null>(null);
-  const audioReadyRef = useRef(false);
 
   useEffect(() => {
     const unlockAudio = () => {
-      if (audioReadyRef.current) return;
       const AudioContextConstructor = window.AudioContext || (window as AudioContextWindow).webkitAudioContext;
       if (!AudioContextConstructor) return;
       try {
-        audioRef.current = new AudioContextConstructor();
-        void audioRef.current.resume().then(() => { audioReadyRef.current = true; }).catch(() => {});
+        audioRef.current ??= new AudioContextConstructor();
+        void audioRef.current.resume().catch(() => {});
       } catch {
         // Le son reste facultatif si le navigateur ne prend pas Web Audio en charge.
       }
     };
 
-    const playNotificationSound = () => {
+    const playNotificationSound = async () => {
       const context = audioRef.current;
-      if (!context || context.state !== "running") return;
+      if (!context) return;
       try {
+        if (context.state === "suspended") await context.resume();
+        if (context.state !== "running") return;
         const now = context.currentTime;
         [880, 1174.66].forEach((frequency, index) => {
           const oscillator = context.createOscillator();
@@ -61,13 +61,40 @@ export default function GeneratedFileToast() {
       if (closeRef.current) clearTimeout(closeRef.current);
       setItem({ ...detail, kind: detail.kind ?? "file" });
       setLeaving(false);
-      playNotificationSound();
+      void playNotificationSound();
       timerRef.current = setTimeout(() => setLeaving(true), 5600);
       closeRef.current = setTimeout(() => setItem(null), 6200);
     };
 
     window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("touchstart", unlockAudio, { passive: true });
     window.addEventListener("keydown", unlockAudio);
+
+    // Un seul écouteur global gère le son, quelle que soit la page.
+    // L'état d'authentification est suivi pour couvrir connexion, déconnexion
+    // et changement de compte sans créer de doublons.
+    const supabase = getSupabase();
+    let removeNotificationChannel: (() => void) | null = null;
+    let activeUserId: string | null = null;
+    let cancelled = false;
+    const authSubscription = supabase?.auth.onAuthStateChange((_event, session) => {
+      const nextUserId = session?.user?.id ?? null;
+      if (nextUserId === activeUserId) return;
+      removeNotificationChannel?.();
+      removeNotificationChannel = null;
+      activeUserId = nextUserId;
+      if (!supabase || !nextUserId) return;
+      const channel = supabase.channel("global-notification-sound-" + nextUserId)
+        .on("postgres_changes", {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: "user_id=eq." + nextUserId
+        }, () => { void playNotificationSound(); })
+        .subscribe();
+      removeNotificationChannel = () => { void supabase.removeChannel(channel); };
+      if (cancelled) removeNotificationChannel();
+    });
     const receiveNotice = (event: Event) => {
       const detail = (event as CustomEvent<{ title?: string; message: string; kind?: "success" | "error" | "info" }>).detail;
       if (!detail?.message) return;
@@ -80,7 +107,11 @@ export default function GeneratedFileToast() {
     window.addEventListener("myteck:file-ready", receive);
     window.addEventListener("myteck:notify", receiveNotice);
     return () => {
+      cancelled = true;
+      authSubscription?.data.subscription.unsubscribe();
+      removeNotificationChannel?.();
       window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("touchstart", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
       window.removeEventListener("myteck:file-ready", receive);
       window.removeEventListener("myteck:notify", receiveNotice);
