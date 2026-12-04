@@ -529,3 +529,145 @@ using (
     )
   )
 );
+
+-- Les vendeurs ne peuvent pas supprimer les factures/devis de l'entreprise.
+drop policy if exists "Users delete own invoices" on public.invoices;
+create policy "Users delete personal or company invoices"
+on public.invoices for delete to authenticated
+using (
+  (company_id is null and user_id = (select auth.uid()))
+  or (company_id is not null and public.company_role(company_id) in ('owner','director'))
+);
+
+drop policy if exists "Users delete own invoice items" on public.invoice_items;
+create policy "Users delete personal or managed company invoice items"
+on public.invoice_items for delete to authenticated
+using (
+  exists (
+    select 1 from public.invoices i
+    where i.id = invoice_items.invoice_id
+      and (
+        (i.company_id is null and i.user_id = (select auth.uid()))
+        or (i.company_id is not null and public.company_role(i.company_id) in ('owner','director'))
+      )
+  )
+);
+
+drop policy if exists "Users delete own generated files" on public.generated_files;
+create policy "Users delete personal or active company generated files"
+on public.generated_files for delete to authenticated
+using (
+  (
+    user_id = (select auth.uid())
+    and (company_id is null or public.is_company_member(company_id))
+  )
+  or (company_id is not null and public.company_role(company_id) in ('owner','director'))
+);
+
+-- Les fichiers PDF d'entreprise suivent l'adhésion active, y compris lors de la création
+-- de liens signés depuis le centre de téléchargement.
+drop policy if exists "Users read own document files" on storage.objects;
+create policy "Users read own document files"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'user-documents'
+  and (
+    exists (
+      select 1 from public.generated_files gf
+      where gf.storage_path = name
+        and gf.company_id is not null
+        and (
+          (gf.user_id = (select auth.uid()) and public.is_company_member(gf.company_id))
+          or public.company_role(gf.company_id) in ('owner','director')
+        )
+    )
+    or (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and not exists (
+        select 1 from public.generated_files gf
+        where gf.storage_path = name and gf.company_id is not null
+      )
+    )
+  )
+);
+
+drop policy if exists "Users delete own document files" on storage.objects;
+create policy "Users delete own document files"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'user-documents'
+  and (
+    exists (
+      select 1 from public.generated_files gf
+      where gf.storage_path = name
+        and gf.company_id is not null
+        and (
+          (gf.user_id = (select auth.uid()) and public.is_company_member(gf.company_id))
+          or public.company_role(gf.company_id) in ('owner','director')
+        )
+    )
+    or (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and not exists (
+        select 1 from public.generated_files gf
+        where gf.storage_path = name and gf.company_id is not null
+      )
+    )
+  )
+);
+
+drop policy if exists "Users update own document files" on storage.objects;
+create policy "Users update own document files"
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'user-documents'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and not exists (
+    select 1 from public.generated_files gf
+    where gf.storage_path = name and gf.company_id is not null
+  )
+)
+with check (
+  bucket_id = 'user-documents'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and not exists (
+    select 1 from public.generated_files gf
+    where gf.storage_path = name and gf.company_id is not null
+  )
+);
+
+-- Les lignes de devis/factures ne peuvent référencer que des produits de la même entreprise.
+drop policy if exists "Users update own invoice items" on public.invoice_items;
+create policy "Users update own invoice items"
+on public.invoice_items for update to authenticated
+using (
+  exists (
+    select 1 from public.invoices i
+    where i.id = invoice_items.invoice_id
+      and (
+        (i.user_id = (select auth.uid()) and (i.company_id is null or public.is_company_member(i.company_id)))
+        or (i.company_id is not null and public.company_role(i.company_id) in ('owner','director'))
+      )
+  )
+)
+with check (
+  exists (
+    select 1 from public.invoices i
+    where i.id = invoice_items.invoice_id
+      and (
+        (i.user_id = (select auth.uid()) and (i.company_id is null or public.is_company_member(i.company_id)))
+        or (i.company_id is not null and public.company_role(i.company_id) in ('owner','director'))
+      )
+      and (
+        product_id is null
+        or exists (
+          select 1 from public.products p
+          where p.id = invoice_items.product_id
+            and (
+              (i.company_id is null and p.user_id = (select auth.uid()))
+              or (i.company_id is not null and p.company_id = i.company_id and public.is_company_member(i.company_id))
+            )
+        )
+      )
+  )
+);
