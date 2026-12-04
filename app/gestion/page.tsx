@@ -9,7 +9,7 @@ import { getSupabase } from "@/lib/supabase";
 type Tab = "overview" | "customers" | "products" | "invoices" | "debts" | "cash";
 type Customer = { id:string; name:string; phone:string|null; email:string|null };
 type Product = { id:string; name:string; brand:string|null; sku:string|null; quantity:number; min_quantity:number; purchase_price:number; sale_price:number; unit:string; image_url:string|null; company_id:string|null };
-type Invoice = { id:string; invoice_number:string; document_type:string; status:string; total:number; paid_amount:number; due_date:string|null; issue_date:string; customer_id:string|null; notes?:string|null; customer?:Customer|null };
+type Invoice = { id:string; invoice_number:string; document_type:string; status:string; total:number; paid_amount:number; due_date:string|null; issue_date:string; customer_id:string|null; verification_token:string; notes?:string|null; customer?:Customer|null };
 type Debt = { id:string; customer_name:string; customer_phone:string|null; description:string|null; total_amount:number; paid_amount:number; due_date:string; status:string };
 type Cash = { id:string; transaction_type:string; category:string; description:string; amount:number; transaction_date:string };
 type DueReminder = { id:string; debt_id:string; reminder_at:string };
@@ -71,7 +71,7 @@ export default function GestionPage(){
     const [c,p,i,d,t]=await Promise.all([
       db.from("customers").select("id,name,phone,email").eq("user_id",uid).order("name"),
       db.from("products").select("id,name,brand,sku,quantity,min_quantity,purchase_price,sale_price,unit,image_url,company_id").eq("user_id",uid).eq("active",true).order("name"),
-      db.from("invoices").select("id,invoice_number,document_type,status,total,paid_amount,due_date,issue_date,customer_id,notes").eq("user_id",uid).order("created_at",{ascending:false}).limit(100),
+      db.from("invoices").select("id,invoice_number,document_type,status,total,paid_amount,due_date,issue_date,customer_id,verification_token,notes").eq("user_id",uid).order("created_at",{ascending:false}).limit(100),
       db.from("customer_debts").select("id,customer_name,customer_phone,description,total_amount,paid_amount,due_date,status").eq("user_id",uid).neq("status","paid").neq("status","cancelled").order("due_date"),
       db.from("cash_transactions").select("id,transaction_type,category,description,amount,transaction_date").eq("user_id",uid).order("transaction_date",{ascending:false}).limit(100)
     ]);
@@ -224,7 +224,7 @@ export default function GestionPage(){
     try{
       const customer=customers.find(c=>c.id===inv.customer_id),{data:sessionData}=await db.auth.getSession(),token=sessionData.session?.access_token;
       if(!token)throw new Error("Votre session a expiré. Reconnectez-vous.");
-      const content=["Référence : "+inv.invoice_number,"Client : "+(customer?.name??"Client non renseigné"),"Téléphone : "+(customer?.phone??"Non renseigné"),"Date d’émission : "+inv.issue_date,"Date limite : "+(inv.due_date??"Aucune"),"Détail : "+(inv.notes??"Non renseigné"),"Montant total : "+money(Number(inv.total)),"Montant réglé : "+money(Number(inv.paid_amount)),"Reste à payer : "+money(Number(inv.total)-Number(inv.paid_amount)),"Statut : "+inv.status,"Créé avec MyTeck Docs"].join("\n");
+      const content=["Référence : "+inv.invoice_number,"Client : "+(customer?.name??"Client non renseigné"),"Téléphone : "+(customer?.phone??"Non renseigné"),"Date d’émission : "+inv.issue_date,"Date limite : "+(inv.due_date??"Aucune"),"Détail : "+(inv.notes??"Non renseigné"),"Montant total : "+money(Number(inv.total)),"Montant réglé : "+money(Number(inv.paid_amount)),"Reste à payer : "+money(Number(inv.total)-Number(inv.paid_amount)),"Statut : "+inv.status,"Lien de verification : myteck-docs.vercel.app/v/"+inv.verification_token,"Créé avec MyTeck Docs"].join("\n");
       const kind=inv.document_type==="quote"?"Devis":inv.document_type==="receipt"?"Reçu":"Facture";
       const response=await fetch("/api/documents/export-pdf",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({title:kind+"-"+inv.invoice_number,content,documentType:inv.document_type})});
       if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error??"La génération PDF a échoué.");}
