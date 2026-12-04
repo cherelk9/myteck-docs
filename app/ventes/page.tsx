@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download, FileText, Crown, UserRound } from "lucide-react";
@@ -38,6 +38,7 @@ export default function CompanySalesPage() {
   const [productQty, setProductQty] = useState("0");
   const [productPrice, setProductPrice] = useState("0");
   const [productImage, setProductImage] = useState<File | null>(null);
+  const productImageRef = useRef<HTMLInputElement>(null);
   const [restockProduct, setRestockProduct] = useState("");
   const [restockQuantity, setRestockQuantity] = useState("1");
   const [restockUnitCost, setRestockUnitCost] = useState("0");
@@ -197,7 +198,7 @@ export default function CompanySalesPage() {
     });
     if (error && imagePath) await db.storage.from("company-product-images").remove([imagePath]);
     setMessage(error ? error.message : "Produit ajouté au stock commun.");
-    if (!error) { setProductName(""); setProductSku(""); setProductQty("0"); setProductPrice("0"); setProductImage(null); await refresh(); }
+    if (!error) { setProductName(""); setProductSku(""); setProductQty("0"); setProductPrice("0"); setProductImage(null); if (productImageRef.current) productImageRef.current.value = ""; await refresh(); }
     setBusy(false);
   }
 
@@ -366,7 +367,7 @@ export default function CompanySalesPage() {
             <label>Référence<input value={productSku} onChange={e => setProductSku(e.target.value)} /></label>
             <label>Quantité initiale<input type="number" min="0" step="0.001" value={productQty} onChange={e => setProductQty(e.target.value)} required /></label>
             <label>Prix de vente (FCFA)<input type="number" min="0" step="1" value={productPrice} onChange={e => setProductPrice(e.target.value)} required /></label>
-            <label>Photo du produit (facultatif)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setProductImage(e.target.files?.[0] ?? null)} /></label>
+            <label>Photo du produit (facultatif)<input ref={productImageRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setProductImage(e.target.files?.[0] ?? null)} /><small className="studio-hint">La photo sera affichée dans l’inventaire et sur la fiche du produit après son ajout.</small></label>
             <div className="wide"><button className="studio-primary" disabled={busy}><Plus size={16} /> Ajouter au stock</button></div>
           </form>
         </section>}
