@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {getSupabase} from "@/lib/supabase";
 import {Files,FolderOpen,LayoutTemplate,FileType2,ShieldCheck,LogOut,Bell,Plus,FileText,FileSpreadsheet,FileImage,Search,Trash2,X,CheckCheck,ArrowUpRight,LoaderCircle,Sparkles,Clock3,Download} from "lucide-react";
-const APP_URL=process.env.NEXT_PUBLIC_APP_URL||"https://myteck-docs.cherel-ongouda.workers.dev";
+const APP_URL=typeof window!=="undefined"?window.location.origin:(process.env.NEXT_PUBLIC_APP_URL||"https://myteck-docs.cherel-ongouda.workers.dev");
 type User={id:string;email?:string};
 type Doc={id:string;title:string;document_type:string;status:string;created_at:string;storage_path?:string|null};
 type Notice={id:string;title:string;message:string;kind:string;read_at:string|null;created_at:string;metadata?:{generated_file_id?:string;[key:string]:unknown}|null};
