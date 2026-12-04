@@ -171,7 +171,7 @@ export default function CompanySalesPage() {
         anchor.click();
         anchor.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-        setMessage("Facture téléchargée et enregistrée dans le centre de téléchargement.");
+        if (!fileId) setMessage("Facture téléchargée.");
       }
     } catch {
       setMessage("Connexion interrompue pendant le téléchargement de la facture.");
