@@ -3,8 +3,10 @@ import "./globals.css";
 import PwaRegister from "./pwa-register";
 import GeneratedFileToast from "./generated-file-toast";
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://myteck-docs.cherel-ongouda.workers.dev";
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://myteck-docs.vercel.app"),
+  metadataBase: new URL(appUrl),
   title: "Myteck Docs — Vos documents, intelligemment",
   description: "Myteck Docs : création de documents, traduction multilingue, CV professionnels et outils de retouche d’image. Une plateforme documentaire pensée au Cameroun et à l’international.",
   keywords: ["Myteck Docs", "documents en ligne", "traduction", "CV professionnel", "PDF", "Cameroun", "Yaoundé", "outils documentaires"],
