@@ -48,6 +48,7 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
 
   const verifyUrl = new URL("/api/invoices/verify", request.url);
   verifyUrl.searchParams.set("token", invoice.verification_token);
+  const verificationPath = "myteck-docs.vercel.app/v/" + invoice.verification_token;
   const lines = [
     "FACTURE " + invoice.invoice_number,
     "Entreprise : " + (company?.name ?? "Entreprise"),
@@ -65,7 +66,7 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     "----------------------------------------------",
     "TOTAL : " + invoice.total + " " + invoice.currency,
     "Statut : " + invoice.status,
-    "Verification : " + verifyUrl.toString(),
+    "Lien de verification : " + verificationPath,
     "Code de verification : " + invoice.verification_token,
     "Document genere par MyTeck Docs"
   ];
