@@ -46,3 +46,24 @@ end
 $$;
 
 reset role;
+
+do $$
+declare
+  v_token uuid;
+  v_verified jsonb;
+begin
+  insert into public.invoices(user_id,invoice_number,total,notes)
+  values('11111111-1111-4111-8111-111111111111','FAC-VERIFY-001',18000,'Facture de test')
+  returning verification_token into v_token;
+
+  insert into public.invoice_items(invoice_id,description,quantity,unit_price,line_total)
+  select id,'Tennis de test',3,6000,18000
+  from public.invoices where verification_token=v_token;
+
+  v_verified := public.verify_company_invoice(v_token);
+  if coalesce((v_verified->>'valid')::boolean,false) is not true then raise exception 'La vérification de facture a échoué'; end if;
+  if v_verified->>'invoice_number' <> 'FAC-VERIFY-001' then raise exception 'Numéro de facture absent de la vérification'; end if;
+  if jsonb_array_length(v_verified->'items') <> 1 then raise exception 'Les articles ne sont pas retournés par la vérification'; end if;
+  if v_verified->'items'->0->>'description' <> 'Tennis de test' then raise exception 'Détail de l’article incorrect'; end if;
+end
+$$;
