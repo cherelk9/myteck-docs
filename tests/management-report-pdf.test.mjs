@@ -19,20 +19,20 @@ const sample = {
 test("creates a styled private management report PDF", () => {
   const pdf = makeManagementReportPdf(sample);
   const content = pdf.toString("ascii");
-  assert.ok(content.startsWith("%PDF-1.4\\n"));
+  assert.ok(content.startsWith("%PDF-1.4\n"));
   assert.match(content, /Rapport de gestion MyTeck Docs/);
   assert.match(content, /RECETTES ENREGISTREES/);
   assert.match(content, /DEPENSES ENREGISTREES/);
   assert.match(content, /\/Count 1/);
-  assert.match(content, /startxref\\n\\d+\\n%%EOF$/);
+  assert.match(content, /startxref\n\d+\n%%EOF$/);
 });
 
 test("escapes untrusted text before writing it into a PDF", () => {
   const content = makeManagementReportPdf({
     ...sample,
-    transactions: [{ ...sample.transactions[0], description: "Client (test) \\\\ vente — Yaoundé" }]
+    transactions: [{ ...sample.transactions[0], description: "Client (test) \\ vente — Yaoundé" }]
   }).toString("ascii");
-  assert.ok(content.includes("Client \\\\(test\\\\) \\\\\\\\ vente ? Yaounde"));
+  assert.ok(content.includes("Client \\(test\\) \\\\ vente ? Yaounde"));
 });
 
 test("includes confidential-access notice and the selected period", () => {
