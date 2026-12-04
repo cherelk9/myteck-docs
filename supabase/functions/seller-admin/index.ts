@@ -92,9 +92,16 @@ Deno.serve(async (req) => {
     const { data: created, error: createError } = await admin.auth.admin.createUser({
       email, password, email_confirm: true,
       user_metadata: { full_name: name, phone, account_type: "company_seller" },
-      app_metadata: { account_type: "company_seller", company_id: companyId },
     });
     if (createError || !created.user) return response({ error: createError?.message || "Création du compte impossible." }, 400);
+
+    const { error: metadataError } = await admin.auth.admin.updateUserById(created.user.id, {
+      app_metadata: { account_type: "company_seller", company_id: companyId },
+    });
+    if (metadataError) {
+      await admin.auth.admin.deleteUser(created.user.id);
+      return response({ error: "Le compte a été créé mais sa configuration de sécurité a échoué." }, 500);
+    }
 
     const { error: insertError } = await admin.from("company_memberships").insert({
       company_id: companyId, user_id: created.user.id, role: "seller", active: true,
