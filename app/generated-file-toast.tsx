@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Download, FileCheck2, X } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 
-type ToastData = { id: string; fileName: string; title?: string; message?: string };
+type ToastData = { id: string; fileName: string; title?: string; message?: string; kind?: "file" | "success" | "error" | "info" };
 
 type AudioContextWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
@@ -58,7 +58,7 @@ export default function GeneratedFileToast() {
       if (!detail?.id) return;
       if (timerRef.current) clearTimeout(timerRef.current);
       if (closeRef.current) clearTimeout(closeRef.current);
-      setItem(detail);
+      setItem({ ...detail, kind: detail.kind ?? "file" });
       setLeaving(false);
       playNotificationSound();
       timerRef.current = setTimeout(() => setLeaving(true), 5600);
@@ -67,11 +67,22 @@ export default function GeneratedFileToast() {
 
     window.addEventListener("pointerdown", unlockAudio, { passive: true });
     window.addEventListener("keydown", unlockAudio);
+    const receiveNotice = (event: Event) => {
+      const detail = (event as CustomEvent<{ title?: string; message: string; kind?: "success" | "error" | "info" }>).detail;
+      if (!detail?.message) return;
+      receive(new CustomEvent<ToastData>("myteck:file-ready", { detail: {
+        id: "notice-" + Date.now(), fileName: detail.message,
+        title: detail.title ?? (detail.kind === "error" ? "Une erreur est survenue" : detail.kind === "success" ? "Opération réussie" : "Information"),
+        message: detail.message, kind: detail.kind ?? "info"
+      }}));
+    };
     window.addEventListener("myteck:file-ready", receive);
+    window.addEventListener("myteck:notify", receiveNotice);
     return () => {
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
       window.removeEventListener("myteck:file-ready", receive);
+      window.removeEventListener("myteck:notify", receiveNotice);
       if (timerRef.current) clearTimeout(timerRef.current);
       if (closeRef.current) clearTimeout(closeRef.current);
       if (audioRef.current) void audioRef.current.close();
@@ -119,15 +130,15 @@ export default function GeneratedFileToast() {
 
   return (
     <aside className={"myteck-file-toast" + (leaving ? " is-leaving" : "")} role="status" aria-live="polite" aria-atomic="true">
-      <span className="myteck-file-toast-icon" aria-hidden="true"><FileCheck2 size={21} /></span>
+      <span className={"myteck-file-toast-icon is-" + (item.kind ?? "file")} aria-hidden="true">{item.kind === "error" ? <X size={21} /> : item.kind === "success" ? <Check size={21} /> : <FileCheck2 size={21} />}</span>
       <span className="myteck-file-toast-copy">
         <strong>{item.title || "Document prêt"}</strong>
         <small>{item.message || item.fileName}</small>
         <span className="myteck-file-toast-brand"><span /> MYTECK DOCS · CENTRE DOCUMENTAIRE</span>
       </span>
-      <button type="button" className="myteck-file-toast-download" onClick={() => void download()} disabled={busy} aria-label="Télécharger le fichier" title="Télécharger">
+      {item.kind === "file" && <button type="button" className="myteck-file-toast-download" onClick={() => void download()} disabled={busy} aria-label="Télécharger le fichier" title="Télécharger">
         {busy ? <Check size={19} className="myteck-file-toast-download-check" /> : <Download size={20} />}
-      </button>
+      </button>}
       <button type="button" className="myteck-file-toast-close" aria-label="Fermer la notification" onClick={dismiss}><X size={17} /></button>
     </aside>
   );
