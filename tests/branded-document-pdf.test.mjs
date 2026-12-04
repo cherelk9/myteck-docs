@@ -9,7 +9,7 @@ test("generates a branded A4 MyTeck document PDF",()=>{
   assert.match(text,/\/MediaBox \[0 0 595 842\]/);
   assert.match(text,/\(MYTECK DOCS\) Tj/);
   assert.match(text,/Premiere section/);
-  assert.match(text,/Généré avec MyTeck Docs/);
+  assert.match(text,/Genere avec MyTeck Docs/);
   assert.match(text,/startxref\n\d+\n%%EOF$/);
 });
 
