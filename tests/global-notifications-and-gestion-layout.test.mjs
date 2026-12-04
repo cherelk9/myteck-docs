@@ -67,3 +67,22 @@ test("the notification dispatcher emits one typed event and distinguishes errors
 test("password recovery no longer renders a competing inline notification", () => {
   assert.doesNotMatch(resetPassword, /\{message&&/);
 });
+
+
+test("Gestion mobile header stays inside its own responsive row", () => {
+  assert.match(gestion, /className="studio-header gestion-header"/);
+  assert.match(gestion, /className="gestion-header-nav"/);
+  assert.match(css, /\.gestion-header\{[^}]*gap:/);
+  assert.match(css, /\.gestion-header-nav\{[^}]*min-width:0/);
+  assert.match(css, /@media\(max-width:700px\)\{[\s\S]*?\.gestion-header\{height:auto/);
+});
+
+test("Gestion tabs wrap into a complete grid on mobile instead of clipping the last tab", () => {
+  assert.match(css, /\.studio-tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:8px;overflow:visible/);
+  assert.match(css, /\.studio-tabs button\{width:100%;min-height:44px/);
+});
+
+test("the PWA install action no longer overlays Gestion form fields on mobile", () => {
+  assert.match(css, /body:has\(\.gestion-header\) \.pwa-install\{position:static/);
+  assert.match(css, /body:has\(\.gestion-header\) \.pwa-state/);
+});
