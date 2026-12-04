@@ -158,7 +158,7 @@ create policy "Users read own notifications" on public.notifications for select 
 using (user_id = (select auth.uid()));
 grant select,insert,update,delete on public.invoices,public.invoice_items,public.notifications to authenticated;
 
-insert into public.products(id,user_id,sku,name,sale_price,quantity)
-values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','SKU-1','Produit test',100,10);
+insert into public.products(id,user_id,sku,name,purchase_price,sale_price,quantity)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','SKU-1','Produit test',50,100,10);
 insert into public.stock_movements(user_id,product_id,movement_type,quantity,unit_cost,reference)
 values ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','purchase',10,50,'INIT');
