@@ -59,6 +59,15 @@ test("quote PDF export authenticates the caller and uses company-scoped invoice 
   assert.match(route, /generated_files/);
 });
 
+test("Gestion uses the company sale transaction for company-owned stock", () => {
+  const page = read("app/gestion/page.tsx");
+  assert.match(page, /async function sellProduct/);
+  assert.match(page, /if\(product\.company_id\)/);
+  assert.match(page, /record_company_sale_v2/);
+  assert.match(page, /record_personal_product_sale/);
+  assert.match(page, /p_idempotency_key:crypto\.randomUUID\(\)/);
+});
+
 test("shared product details use the company sale RPC while personal products keep their own sale path", () => {
   const page = read("app/gestion/produits/[id]/page.tsx");
   assert.match(page, /if \(product\.company_id\)/);
