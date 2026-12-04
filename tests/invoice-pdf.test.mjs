@@ -51,3 +51,22 @@ test("quote PDF renders without payment details or a verification barcode", () =
   assert.match(output, /Service de maintenance/);
   assert.match(output, /TOTAL ESTIMATIF/);
 });
+
+test("personal invoice PDFs display XAF item rows in the same clean table", () => {
+  const output = makeInvoicePdf([
+    "FACTURE FAC-2026-001",
+    "Entreprise : MyTeck Docs",
+    "Date d’émission : 04/12/2026",
+    "Client : Client test",
+    "Téléphone : 600000000",
+    "Montant réglé : 10000 XAF",
+    "Reste à payer : 5000 XAF",
+    "1. Installation et configuration | 1 x 15 000 = 15 000 XAF",
+    "TOTAL : 15 000 XAF",
+    "Statut : partially_paid"
+  ]).toString("ascii");
+  assert.match(output, /Installation et configuration/);
+  assert.match(output, /15 000/);
+  assert.match(output, /Montant regle/);
+  assert.match(output, /DETAIL DES ARTICLES/);
+});
