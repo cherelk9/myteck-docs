@@ -15,7 +15,8 @@ export default function ResetPasswordPage(){
   let active=true;
   const validate=async()=>{
    try{
-    const url=new URL(window.location.href),code=url.searchParams.get("code");
+    const url=new URL(window.location.href),code=url.searchParams.get("code"),tokenHash=url.searchParams.get("token_hash"),type=url.searchParams.get("type");
+    if(tokenHash&&type==="recovery"){const {error}=await supabase.auth.verifyOtp({token_hash:tokenHash,type:"recovery"});if(error)throw error;url.searchParams.delete("token_hash");url.searchParams.delete("type");window.history.replaceState({},document.title,url.pathname+url.search+url.hash);}
     if(code){const {error}=await supabase.auth.exchangeCodeForSession(code);if(error)throw error;url.searchParams.delete("code");window.history.replaceState({},document.title,url.pathname+url.search+url.hash);}
     const {data,error}=await supabase.auth.getSession();if(error)throw error;if(!active)return;
     if(data.session){setReady(true);setInvalid(false);}
