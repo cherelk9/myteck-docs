@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {getSupabase} from "@/lib/supabase";
+import Link from "next/link";
 import {notifyUser} from "@/lib/notifications";
 import {LoaderCircle,LockKeyhole,ArrowRight,AlertCircle} from "lucide-react";
 export default function ResetPasswordPage(){
@@ -42,8 +43,8 @@ export default function ResetPasswordPage(){
    <form onSubmit={submit}><div className="field"><label htmlFor="new-password">Nouveau mot de passe</label><input id="new-password" type="password" minLength={8} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required/></div>
     <div className="field"><label htmlFor="confirm-password">Confirmer le mot de passe</label><input id="confirm-password" type="password" minLength={8} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} required/></div>
     <button className="primary" disabled={busy}>{busy?<LoaderCircle className="spin"/>:<LockKeyhole size={16}/>} Enregistrer le nouveau mot de passe <ArrowRight size={16}/></button></form>
-  :invalid?<div className="switch-auth"><p><AlertCircle size={16}/> Le lien ne peut pas être utilisé.</p><a href="/">Retourner à la connexion et demander un nouveau lien</a></div>
-  :<div className="switch-auth">Mot de passe mis à jour. <a href="/">Se connecter</a></div>}
-  {ready&&<p className="switch-auth"><a href="/">Annuler et retourner à la connexion</a></p>}
+  :invalid?<div className="switch-auth"><p><AlertCircle size={16}/> Le lien ne peut pas être utilisé.</p><Link href="/">Retourner à la connexion et demander un nouveau lien</Link></div>
+  :<div className="switch-auth">Mot de passe mis à jour. <Link href="/">Se connecter</Link></div>}
+  {ready&&<p className="switch-auth"><Link href="/">Annuler et retourner à la connexion</Link></p>}
  </div></section></main>;
 }
