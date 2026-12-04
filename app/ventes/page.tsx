@@ -33,8 +33,6 @@ export default function CompanySalesPage() {
   const [busy, setBusy] = useState(false);
   const setMessage = useCallback((message: string) => notifyUser(message), []);
   const [companyName, setCompanyName] = useState("");
-  const [memberId, setMemberId] = useState("");
-  const [memberRole, setMemberRole] = useState<"seller" | "director">("seller");
   const [productName, setProductName] = useState("");
   const [productSku, setProductSku] = useState("");
   const [productQty, setProductQty] = useState("0");
@@ -92,7 +90,6 @@ export default function CompanySalesPage() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const canManage = role === "owner" || role === "director";
   const canManageSellers = role === "owner";
   const canAddProducts = role === "owner" || role === "director" || role === "seller";
   const cartTotal = useMemo(() => cart.reduce((sum, line) => {
