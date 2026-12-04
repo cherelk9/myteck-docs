@@ -82,6 +82,9 @@ test("product image picker is cleared after a successful product creation", () =
   assert.match(page, /productImageRef = useRef/);
   assert.match(page, /productImageRef\.current\.value = ""/);
   assert.match(page, /setProductImage\(null\)/);
+  const gestion = read("app/gestion/page.tsx");
+  assert.match(gestion, /productImageRef=useRef/);
+  assert.match(gestion, /productImageRef\.current\.value=""/);
 });
 
 test("image AI worker authenticates users and enforces a hard daily free quota", () => {
