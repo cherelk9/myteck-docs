@@ -136,3 +136,40 @@ end
 $$;
 revoke all on function public.record_company_sale(uuid,jsonb,text) from public,anon;
 grant execute on function public.record_company_sale(uuid,jsonb,text) to authenticated;
+
+
+-- Les notifications persistantes identifient le type de document exporté.
+create or replace function public.notify_generated_file_ready()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_title text;
+begin
+  v_title := case
+    when lower(new.file_name) like 'facture-%' then 'Nouvelle facture générée'
+    when lower(new.file_name) like 'devis-%' then 'Nouveau devis généré'
+    when lower(new.file_name) like 'recu-%' or lower(new.file_name) like 'reçu-%' then 'Nouveau reçu généré'
+    when lower(new.file_name) like 'rapport-%' then 'Nouveau rapport généré'
+    when lower(new.file_name) like 'cv-%' then 'Votre CV est prêt'
+    else 'Nouveau document exporté'
+  end;
+  insert into public.notifications(user_id,title,message,kind,metadata)
+  values(
+    new.user_id,
+    v_title,
+    new.file_name || ' est prêt. Vous pouvez le télécharger depuis cette notification.',
+    'generated_file',
+    jsonb_build_object(
+      'generated_file_id',new.id,
+      'file_name',new.file_name,
+      'mime_type',new.mime_type,
+      'expires_at',new.expires_at
+    )
+  );
+  return new;
+end
+$$;
+revoke all on function public.notify_generated_file_ready() from public,anon,authenticated;
