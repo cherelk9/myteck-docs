@@ -70,26 +70,31 @@ export default function GeneratedFileToast() {
     window.addEventListener("touchstart", unlockAudio, { passive: true });
     window.addEventListener("keydown", unlockAudio);
 
-    // Les notifications enregistrées en base doivent aussi sonner sur les pages
-    // autres que le tableau de bord, qui possède déjà son propre écouteur temps réel.
+    // Un seul écouteur global gère le son, quelle que soit la page.
+    // L'état d'authentification est suivi pour couvrir connexion, déconnexion
+    // et changement de compte sans créer de doublons.
     const supabase = getSupabase();
-    let cancelled = false;
     let removeNotificationChannel: (() => void) | null = null;
-    if (supabase && window.location.pathname !== "/") {
-      void supabase.auth.getUser().then(({ data }) => {
-        if (cancelled || !data.user) return;
-        const channel = supabase.channel("global-notification-sound-" + data.user.id)
-          .on("postgres_changes", {
-            event: "INSERT",
-            schema: "public",
-            table: "notifications",
-            filter: "user_id=eq." + data.user.id
-          }, () => { void playNotificationSound(); })
-          .subscribe();
-        removeNotificationChannel = () => { void supabase.removeChannel(channel); };
-        if (cancelled) removeNotificationChannel();
-      }).catch(() => {});
-    }
+    let activeUserId: string | null = null;
+    let cancelled = false;
+    const authSubscription = supabase?.auth.onAuthStateChange((_event, session) => {
+      const nextUserId = session?.user?.id ?? null;
+      if (nextUserId === activeUserId) return;
+      removeNotificationChannel?.();
+      removeNotificationChannel = null;
+      activeUserId = nextUserId;
+      if (!supabase || !nextUserId) return;
+      const channel = supabase.channel("global-notification-sound-" + nextUserId)
+        .on("postgres_changes", {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: "user_id=eq." + nextUserId
+        }, () => { void playNotificationSound(); })
+        .subscribe();
+      removeNotificationChannel = () => { void supabase.removeChannel(channel); };
+      if (cancelled) removeNotificationChannel();
+    });
     const receiveNotice = (event: Event) => {
       const detail = (event as CustomEvent<{ title?: string; message: string; kind?: "success" | "error" | "info" }>).detail;
       if (!detail?.message) return;
@@ -103,6 +108,7 @@ export default function GeneratedFileToast() {
     window.addEventListener("myteck:notify", receiveNotice);
     return () => {
       cancelled = true;
+      authSubscription?.data.subscription.unsubscribe();
       removeNotificationChannel?.();
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("touchstart", unlockAudio);
