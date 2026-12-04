@@ -120,7 +120,11 @@ export default function GeneratedFileToast() {
       anchor.click();
       anchor.remove();
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Impossible de télécharger le fichier.");
+      window.dispatchEvent(new CustomEvent("myteck:notify", { detail: {
+        kind: "error",
+        title: "Téléchargement impossible",
+        message: error instanceof Error ? error.message : "Impossible de télécharger le fichier."
+      }}));
     } finally {
       setBusy(false);
     }
