@@ -292,7 +292,7 @@
 /* Menu latéral réservé à l'espace Gestion — charte visuelle MyTeck Docs conservée */
 .gestion-header-start{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto}
 .gestion-header-start>.studio-back{white-space:nowrap}
-.gestion-menu-trigger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid #e5eaf2;border-radius:10px;background:#f8faff;color:#315b9f;font:700 12px inherit;cursor:pointer;transition:background .18s,border-color .18s}
+.gestion-menu-trigger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid #e5eaf2;border-radius:10px;background:#f8faff;color:#315b9f;font-size:12px;font-weight:700;cursor:pointer;transition:background .18s,border-color .18s}
 .gestion-menu-trigger:hover{background:#edf4ff;border-color:#cbdcf8}
 .gestion-drawer-layer{position:fixed;inset:0;z-index:2147482500;background:rgba(7,21,46,.34);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:gestionBackdropIn .2s ease both}
 .gestion-drawer{position:absolute;inset:0 auto 0 0;width:min(310px,86vw);padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));background:#fff;border-right:1px solid #e4eaf2;box-shadow:18px 0 55px rgba(7,21,46,.16);transform:translateX(0);animation:gestionDrawerIn .26s cubic-bezier(.2,.8,.2,1) both;display:flex;flex-direction:column;gap:24px}
