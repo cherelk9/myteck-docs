@@ -190,7 +190,32 @@ export default function GestionPage(){
   }
   async function addCustomer(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);const {error}=await db.from("customers").insert({user_id:userId,name:customerName.trim(),phone:customerPhone.trim()||null,email:customerEmail.trim()||null});setMessage(error?.message??"Client enregistré.");if(!error){setCustomerName("");setCustomerPhone("");setCustomerEmail("");await refresh();}setBusy(false);}
   async function addProduct(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);let imagePath:string|null=null;if(productImage){if(!["image/jpeg","image/png","image/webp"].includes(productImage.type)||productImage.size>5*1024*1024){setMessage("Choisissez une image JPG, PNG ou WebP de 5 Mo maximum.");setBusy(false);return;}const ext=productImage.type==="image/png"?"png":productImage.type==="image/webp"?"webp":"jpg";imagePath=userId+"/"+crypto.randomUUID()+"."+ext;const uploaded=await db.storage.from("product-images").upload(imagePath,productImage,{contentType:productImage.type,upsert:false});if(uploaded.error){setMessage("Envoi de l’image impossible : "+uploaded.error.message);setBusy(false);return;}}const {error}=await db.from("products").insert({user_id:userId,name:productName.trim(),brand:productBrand.trim()||null,sku:productSku.trim()||null,quantity:Number(productQty),min_quantity:Number(productMin),purchase_price:Number(productBuy),sale_price:Number(productSell),image_url:imagePath});if(error&&imagePath)await db.storage.from("product-images").remove([imagePath]);setMessage(error?.message??"Produit enregistré.");if(!error){setProductName("");setProductBrand("");setProductSku("");setProductImage(null);await refresh();}setBusy(false);}
-  async function sellProduct(product:Product){if(!db||!userId)return;const raw=window.prompt("Quelle quantité de « "+product.name+" » avez-vous vendue ? Stock disponible : "+product.quantity);if(raw===null)return;const quantity=Number(raw);if(!Number.isFinite(quantity)||quantity<=0){setMessage("Saisissez une quantité valide.");return;}setBusy(true);const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:quantity,p_reference:null});if(error){setMessage(error.message);setBusy(false);return;}const result=data as {revenue:number;cost:number;profit:number;remaining_stock:number};setMessage("Vente enregistrée : "+money(Number(result.revenue))+" de recette. Gain brut estimé : "+money(Number(result.profit))+". Stock restant : "+result.remaining_stock+".");await refresh();setBusy(false);}
+  async function sellProduct(product:Product){
+    if(!db||!userId)return;
+    const raw=window.prompt("Quelle quantité de « "+product.name+" » avez-vous vendue ? Stock disponible : "+product.quantity);
+    if(raw===null)return;
+    const quantity=Number(raw);
+    if(!Number.isFinite(quantity)||quantity<=0){setMessage("Saisissez une quantité valide.");return;}
+    setBusy(true);
+    if(product.company_id){
+      const {data,error}=await db.rpc("record_company_sale_v2",{
+        p_company_id:product.company_id,
+        p_items:[{product_id:product.id,quantity}],
+        p_idempotency_key:crypto.randomUUID(),
+        p_customer_name:null,p_customer_phone:null,
+        p_payment_method:"cash",p_payment_reference:null,p_amount_paid:0
+      });
+      if(error){setMessage(error.message);setBusy(false);return;}
+      const result=data as {total?:number;sale_number?:string};
+      setMessage("Vente de la boutique enregistrée "+(result.sale_number||"")+" · "+money(Number(result.total||0))+".");
+    }else{
+      const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:quantity,p_reference:null});
+      if(error){setMessage(error.message);setBusy(false);return;}
+      const result=data as {revenue:number;cost:number;profit:number;remaining_stock:number};
+      setMessage("Vente enregistrée : "+money(Number(result.revenue))+" de recette. Gain brut estimé : "+money(Number(result.profit))+". Stock restant : "+result.remaining_stock+".");
+    }
+    await refresh();setBusy(false);
+  }
   async function moveStock(e:React.FormEvent){
     e.preventDefault();
     if(!db||!userId||!stockProduct)return;
@@ -199,10 +224,23 @@ export default function GestionPage(){
     if(!product||!Number.isFinite(qty)||qty<=0){setMessage("Sélectionnez un produit et une quantité valides.");return;}
     if(stockType==="sale"){
       setBusy(true);
-      const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:qty,p_reference:stockRef.trim()||null});
-      if(error){setMessage(error.message);setBusy(false);return;}
-      const result=data as {revenue:number;profit:number;remaining_stock:number};
-      setMessage("Vente enregistrée : "+money(result.revenue)+" de recette · Gain brut : "+money(result.profit)+" · Stock restant : "+result.remaining_stock+".");
+      if(product.company_id){
+        const {data,error}=await db.rpc("record_company_sale_v2",{
+          p_company_id:product.company_id,
+          p_items:[{product_id:product.id,quantity:qty}],
+          p_idempotency_key:crypto.randomUUID(),
+          p_customer_name:null,p_customer_phone:null,
+          p_payment_method:"cash",p_payment_reference:stockRef.trim()||null,p_amount_paid:0
+        });
+        if(error){setMessage(error.message);setBusy(false);return;}
+        const result=data as {total?:number;sale_number?:string};
+        setMessage("Vente de la boutique enregistrée "+(result.sale_number||"")+" · "+money(Number(result.total||0))+".");
+      }else{
+        const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:qty,p_reference:stockRef.trim()||null});
+        if(error){setMessage(error.message);setBusy(false);return;}
+        const result=data as {revenue:number;profit:number;remaining_stock:number};
+        setMessage("Vente enregistrée : "+money(result.revenue)+" de recette · Gain brut : "+money(result.profit)+" · Stock restant : "+result.remaining_stock+".");
+      }
       setStockQty("1");setStockRef("");await refresh();setBusy(false);return;
     }
     const oldQty=Number(product.quantity);
