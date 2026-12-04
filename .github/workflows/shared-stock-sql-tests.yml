@@ -76,6 +76,11 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261204100000_expand_invoice_verification_details.sql
 
+      - name: Apply managed seller accounts and company quote migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d myteck_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261204120000_add_managed_company_sellers.sql
+
       - name: Test stock, prices, roles, idempotency and rollback
         env:
           PGPASSWORD: postgres
