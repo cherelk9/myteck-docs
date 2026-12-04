@@ -160,6 +160,8 @@ $$;
 -- Registering a generated artifact creates a download-center notification.
 set role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+insert into storage.objects(bucket_id,name,owner_id)
+values ('user-documents','22222222-2222-4222-8222-222222222222/test.pdf','22222222-2222-4222-8222-222222222222');
 insert into public.generated_files(user_id,company_id,invoice_id,file_name,storage_path,mime_type,size_bytes)
 values ('22222222-2222-4222-8222-222222222222',current_setting('test.company_id')::uuid,
   current_setting('test.invoice_id')::uuid,'Facture-test.pdf','22222222-2222-4222-8222-222222222222/test.pdf','application/pdf',1200);
@@ -389,6 +391,9 @@ begin
   if (select count(*) from public.generated_files where company_id=current_setting('test.company_id')::uuid) <> 0 then
     raise exception 'Removed seller can still read company generated files';
   end if;
+  if (select count(*) from storage.objects where bucket_id='user-documents' and name='22222222-2222-4222-8222-222222222222/test.pdf') <> 0 then
+    raise exception 'Removed seller can still read company PDF storage objects';
+  end if;
   if (select count(*) from public.notifications where kind='sale') <> 0 then
     raise exception 'Removed seller can still read company sale notifications';
   end if;
@@ -421,6 +426,9 @@ begin
   end if;
   if (select count(*) from public.generated_files where company_id=current_setting('test.company_id')::uuid) <> 1 then
     raise exception 'Owner lost historical generated files after seller removal';
+  end if;
+  if (select count(*) from storage.objects where bucket_id='user-documents' and name='22222222-2222-4222-8222-222222222222/test.pdf') <> 1 then
+    raise exception 'Owner cannot access the seller historical company PDF';
   end if;
 end
 $body$;
