@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { notifyUser } from "@/lib/notifications";
 import Link from "next/link";
 import NextImage from "next/image";
 import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw, ScanText } from "lucide-react";
@@ -32,7 +33,7 @@ export default function StudioPage() {
   const [aiBusy,setAiBusy] = useState(false);
   const [translating,setTranslating] = useState(false);
   const [translationConsent,setTranslationConsent] = useState(false);
-  const [message,setMessage] = useState("");
+  const setMessage = (message: string) => notifyUser(message);
   const [pdfBusy,setPdfBusy] = useState(false);
   const [pdfProgress,setPdfProgress] = useState("");
   const [translationPdfName,setTranslationPdfName] = useState("");
@@ -212,7 +213,7 @@ export default function StudioPage() {
     finally{setPdfBusy(false);}
   }
   function printTranslation(){void exportPdfFile("Traduction-MyTeck-Docs",translated);}
-  function unavailableExport(){window.alert("Cette fonctionnalité n’est pas encore disponible.");}
+  function unavailableExport(){notifyUser("Cette fonctionnalité n’est pas encore disponible.", "info");}
 
   function downloadText() {
     const blob = new Blob([translated],{type:"text/plain;charset=utf-8"});
@@ -325,7 +326,6 @@ export default function StudioPage() {
         <canvas ref={canvasRef} hidden/>
         <p className="studio-hint">Cette première version fournit une retouche locale non destructive. La génération d’images par IA, la suppression d’arrière-plan et la correction générative nécessitent un fournisseur IA.</p>
       </section>}
-      {message && <p className="studio-message" role="status">{message}</p>}
       <p className="studio-footer">Myteck Docs · Les fichiers d’image sont traités localement dans votre navigateur.</p>
     </section>
   </main>;
