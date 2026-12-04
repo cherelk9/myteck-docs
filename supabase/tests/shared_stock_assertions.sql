@@ -42,7 +42,23 @@ reset role;
 -- Seller B sells two units. A tampered client price must be ignored: DB price is 100.
 set role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+select set_config('request.jwt.claims','{"app_metadata":{"account_type":"company_seller"}}',false);
 select set_config('test.company_id', :'company_id', false);
+do $body$
+declare v_msg text;
+begin
+  begin
+    perform public.create_company_workspace('Seller must not own a new shop');
+    raise exception 'TEST_EXPECTED_SELLER_WORKSPACE_DENIAL_NOT_RAISED';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg = 'TEST_EXPECTED_SELLER_WORKSPACE_DENIAL_NOT_RAISED' or v_msg <> 'Un compte vendeur ne peut pas créer un espace entreprise' then
+      raise exception 'Unexpected seller workspace creation result: %',v_msg;
+    end if;
+  end;
+end
+$body$;
+select set_config('request.jwt.claims','{}',false);
 insert into storage.objects(bucket_id,name,owner_id)
 values ('company-product-images', current_setting('test.company_id') || '/22222222-2222-4222-8222-222222222222/seller-upload.jpg', auth.uid());
 
