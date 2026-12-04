@@ -25,7 +25,7 @@ export default function GestionPage(){
   const [userId,setUserId]=useState("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
-  const setMessage = (message: string) => notifyUser(message, undefined, "Gestion");
+  const setMessage = useCallback((message: string) => notifyUser(message, undefined, "Gestion"), []);
   const [customers,setCustomers]=useState<Customer[]>([]);
   const [products,setProducts]=useState<Product[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
