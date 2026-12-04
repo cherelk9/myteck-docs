@@ -240,7 +240,7 @@ export default function GestionPage(){
 
   if(loading)return <div className="auth-form"><LoaderCircle className="spin"/> Chargement de votre gestion…</div>;
   return <main className="studio-page">
-    <header className="studio-header"><div style={{display:"flex",gap:14,alignItems:"center",flexWrap:"wrap"}}><Link href="/" className="studio-back"><ArrowLeft size={17}/> Tableau de bord</Link><Link href="/ventes" className="studio-back"><Package size={16}/> Ventes partagées</Link><Link href="/telechargements" className="studio-back"><FileText size={16}/> Téléchargements</Link></div><div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div><span className="studio-pill">Gestion d’activité</span></header>
+    <header className="studio-header gestion-header"><nav className="gestion-header-nav" aria-label="Navigation de gestion"><Link href="/" className="studio-back"><ArrowLeft size={17}/> Tableau de bord</Link><Link href="/ventes" className="studio-back"><Package size={16}/> Ventes partagées</Link><Link href="/telechargements" className="studio-back"><FileText size={16}/> Téléchargements</Link></nav><div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div><span className="studio-pill">Gestion d’activité</span></header>
     <section className="studio-wrap">
       <div className="eyebrow">Gestion de votre activité</div><h1>Votre gestion, au même endroit.</h1><p className="studio-lead">Clients, factures, dettes, stocks et suivi de trésorerie — sans service de paiement connecté.</p>
 
