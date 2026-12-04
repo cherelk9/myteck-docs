@@ -264,14 +264,19 @@ export default function StudioPage() {
   return <main className="studio-page">
     <header className="studio-header"><Link href="/" className="studio-back"><ArrowLeft size={17}/> Tableau de bord</Link><div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div><span className="studio-pill">Studio de création</span></header>
     <section className="studio-wrap">
-      <div className="eyebrow">Outils intelligents</div><h1>Votre espace de création</h1><p className="studio-lead">Traduisez vos textes, préparez un CV professionnel et améliorez vos images depuis un seul espace.</p>
-      <nav className="studio-tabs">
+      <div className="studio-layout">
+        <aside className="studio-tools-sidebar" aria-label="Navigation des outils intelligents">
+          <div className="studio-tools-heading"><span>MYTECK DOCS</span><strong>Outils intelligents</strong></div>
+          <nav className="studio-tabs studio-tools-nav" aria-label="Outils intelligents">
         <button className={tab==="ai"?"selected":""} onClick={()=>setTab("ai")}><WandSparkles size={17}/> Assistant IA</button>
         <button className={tab==="translate"?"selected":""} onClick={()=>setTab("translate")}><Languages size={17}/> Traduction</button>
         <button className={tab==="ocr"?"selected":""} onClick={()=>setTab("ocr")}><ScanText size={17}/> OCR</button>
         <button className={tab==="cv"?"selected":""} onClick={()=>setTab("cv")}><FileText size={17}/> Créateur de CV</button>
         <button className={tab==="image"?"selected":""} onClick={()=>setTab("image")}><ImageIcon size={17}/> Retouche d’image</button>
-      </nav>
+          </nav>
+        </aside>
+        <div className="studio-workspace">
+          <h1>Votre espace de création</h1><p className="studio-lead">Traduisez vos textes, préparez un CV professionnel et améliorez vos images depuis un seul espace.</p>
       {tab==="ai" && <section className="studio-card">
         <div className="studio-card-title"><div><h2>Assistant de rédaction IA</h2><p>Créez, corrigez, résumez ou reformulez vos textes.</p></div><WandSparkles size={22}/></div>
         <div className="language-row"><label>Action<select value={aiAction} onChange={e=>setAiAction(e.target.value as "generate"|"correct"|"summarize"|"reformulate")}><option value="generate">Générer un texte à partir d’un brief</option><option value="correct">Corriger un texte</option><option value="summarize">Résumer un texte</option><option value="reformulate">Reformuler un texte</option></select></label></div>
@@ -327,6 +332,8 @@ export default function StudioPage() {
         <p className="studio-hint">Cette première version fournit une retouche locale non destructive. La génération d’images par IA, la suppression d’arrière-plan et la correction générative nécessitent un fournisseur IA.</p>
       </section>}
       <p className="studio-footer">Myteck Docs · Les fichiers d’image sont traités localement dans votre navigateur.</p>
+        </div>
+      </div>
     </section>
   </main>;
 }
