@@ -254,7 +254,7 @@ export default function StudioPage() {
     if (!["image/jpeg","image/png","image/webp"].includes(file.type)) { setMessage("Choisissez une image JPG, PNG ou WebP."); return; }
     if (file.size > 12 * 1024 * 1024) { setMessage("L’image ne doit pas dépasser 12 Mo."); return; }
     if (imageUrl.startsWith("blob:")) URL.revokeObjectURL(imageUrl);
-    const url=URL.createObjectURL(file); setImageFile(file); setImageUrl(url); setMessage("Image chargée. Vous pouvez la retoucher localement ou demander une modification par IA.");
+    const url=URL.createObjectURL(file); setImageFile(file); setImageUrl(url); if(fileRef.current)fileRef.current.value=""; setMessage("Image chargée. Vous pouvez la retoucher localement ou demander une modification par IA.");
   }
   async function prepareImageForAi(file:File):Promise<File> {
     const sourceUrl=URL.createObjectURL(file);
