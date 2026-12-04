@@ -250,7 +250,7 @@ export default function GestionPage(){
     <header className="studio-header"><div style={{display:"flex",gap:14,alignItems:"center",flexWrap:"wrap"}}><Link href="/" className="studio-back"><ArrowLeft size={17}/> Tableau de bord</Link><Link href="/ventes" className="studio-back"><Package size={16}/> Ventes partagées</Link><Link href="/telechargements" className="studio-back"><FileText size={16}/> Téléchargements</Link></div><div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div><span className="studio-pill">Gestion d’activité</span></header>
     <section className="studio-wrap">
       <div className="eyebrow">Gestion de votre activité</div><h1>Votre gestion, au même endroit.</h1><p className="studio-lead">Clients, factures, dettes, stocks et suivi de trésorerie — sans service de paiement connecté.</p>
-      {message&&<p className="studio-message" role="status">{message}</p>}
+
       <nav className="studio-tabs">
         <button className={tab==="overview"?"selected":""} onClick={()=>setTab("overview")}>Vue d’ensemble</button>
         <button className={tab==="customers"?"selected":""} onClick={()=>setTab("customers")}><Users size={16}/> Clients</button>
