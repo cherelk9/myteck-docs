@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Package, ShoppingCart, TrendingUp } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
@@ -16,7 +17,7 @@ export default function ProductDetailsPage(){
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
-  async function load(){
+  const load=useCallback(async()=>{
     if(!db||!params.id)return;
     const {data:userData}=await db.auth.getUser();
     if(!userData.user){setMessage("Connectez-vous pour consulter ce produit.");setLoading(false);return;}
@@ -25,8 +26,8 @@ export default function ProductDetailsPage(){
     let imageUrl:string|null=null;
     if(data.image_url){const bucket=data.company_id?"company-product-images":"product-images";const signed=await db.storage.from(bucket).createSignedUrl(data.image_url,3600);imageUrl=signed.data?.signedUrl??null;}
     setProduct({...data,image_url:imageUrl} as Product);setLoading(false);
-  }
-  useEffect(()=>{void load();},[params.id]);
+  },[db,params.id]);
+  useEffect(()=>{void load();},[load]);
   async function sell(){
     if(!db||!product)return;
     const raw=window.prompt("Quantité vendue (stock disponible : "+product.quantity+")");
@@ -46,7 +47,7 @@ export default function ProductDetailsPage(){
     <div className="studio-card">
       <Link href="/gestion" className="studio-secondary"><ArrowLeft size={16}/> Retour à la gestion</Link>
       <div className="studio-card-title"><div><h1>{product.name}</h1><p>Fiche détaillée du produit et état du stock.</p></div><Package size={24}/></div>
-      {product.image_url?<img src={product.image_url} alt={product.name} style={{display:"block",width:"100%",maxWidth:520,maxHeight:420,objectFit:"contain",borderRadius:18,margin:"18px auto",background:"var(--surface-muted,#f3f4f6)"}}/>:<div className="file-icon" style={{height:180,display:"grid",placeItems:"center"}}><Package size={44}/></div>}
+      {product.image_url?<Image src={product.image_url} alt={product.name} width={900} height={700} unoptimized style={{display:"block",width:"100%",maxWidth:520,height:"auto",maxHeight:420,objectFit:"contain",borderRadius:18,margin:"18px auto",background:"var(--surface-muted,#f3f4f6)"}}/>:<div className="file-icon" style={{height:180,display:"grid",placeItems:"center"}}><Package size={44}/></div>}
       <div className="cv-fields">
         <div><small>Référence</small><strong>{product.sku||"Non renseignée"}</strong></div>
         <div><small>Catégorie</small><strong>{product.category||"Non renseignée"}</strong></div>
