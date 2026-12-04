@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, FileText, BriefcaseBusiness, ClipboardList, GraduationCap, Plus, LoaderCircle } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { notifyUser } from "@/lib/notifications";
 
 const templates=[
   {id:"letter",title:"Lettre professionnelle",category:"Correspondance",description:"Une structure claire pour une demande, une candidature ou une correspondance administrative.",text:"[Ville], le [date]\n\nÀ l’attention de [destinataire]\n[Organisation]\n\nObjet : [objet de la lettre]\n\nMadame, Monsieur,\n\n[Présentez ici le contexte de votre demande et votre objectif.]\n\n[Développez les informations essentielles avec des paragraphes courts et précis.]\n\nJe vous remercie de l’attention portée à ma demande et reste disponible pour tout complément d’information.\n\nVeuillez agréer, Madame, Monsieur, l’expression de mes salutations distinguées.\n\n[Nom et signature]"},
@@ -16,7 +17,7 @@ export default function ModelesPage(){
  const db=getSupabase();
  const [ready,setReady]=useState(false);
  const [busy,setBusy]=useState("");
- const [message,setMessage]=useState("");
+ const setMessage=(message:string)=>notifyUser(message);
  useEffect(()=>{let active=true;async function check(){if(!db){setReady(true);return;}const {data}=await db.auth.getUser();if(!data.user){window.location.replace("/");return;}if(active)setReady(true);}void check();return()=>{active=false;};},[db]);
  async function useTemplate(item:typeof templates[number]){
   if(!db)return;setBusy(item.id);setMessage("");
@@ -26,5 +27,5 @@ export default function ModelesPage(){
   window.location.assign("/documents/"+data.id);
  }
  if(!ready)return <div className="auth-form"><LoaderCircle className="spin"/> Chargement…</div>;
- return <main className="studio-page"><header className="studio-header"><Link href="/" className="studio-back"><ArrowLeft size={17}/> Tableau de bord</Link><div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div><span className="studio-pill">Bibliothèque de modèles</span></header><section className="studio-wrap"><div className="eyebrow">Gagnez du temps</div><h1>Des modèles prêts à personnaliser.</h1><p className="studio-lead">Choisissez une structure, créez votre document puis modifiez librement son contenu.</p>{message&&<p className="studio-message">{message}</p>}<div className="quick-grid">{templates.map((item,index)=><article className="quick-card" key={item.id}><div className="quick-icon">{index===0?<BriefcaseBusiness size={20}/>:index===1?<FileText size={20}/>:index===2?<ClipboardList size={20}/>:<GraduationCap size={20}/>}</div><strong>{item.title}</strong><span>{item.category} · {item.description}</span><button className="studio-primary" onClick={()=>void useTemplate(item)} disabled={!!busy}>{busy===item.id?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Utiliser ce modèle</button></article>)}</div></section></main>;
+ return <main className="studio-page"><header className="studio-header"><Link href="/" className="studio-back"><ArrowLeft size={17}/> Tableau de bord</Link><div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div><span className="studio-pill">Bibliothèque de modèles</span></header><section className="studio-wrap"><div className="eyebrow">Gagnez du temps</div><h1>Des modèles prêts à personnaliser.</h1><p className="studio-lead">Choisissez une structure, créez votre document puis modifiez librement son contenu.</p><div className="quick-grid">{templates.map((item,index)=><article className="quick-card" key={item.id}><div className="quick-icon">{index===0?<BriefcaseBusiness size={20}/>:index===1?<FileText size={20}/>:index===2?<ClipboardList size={20}/>:<GraduationCap size={20}/>}</div><strong>{item.title}</strong><span>{item.category} · {item.description}</span><button className="studio-primary" onClick={()=>void useTemplate(item)} disabled={!!busy}>{busy===item.id?<LoaderCircle className="spin" size={15}/>:<Plus size={15}/>} Utiliser ce modèle</button></article>)}</div></section></main>;
 }
