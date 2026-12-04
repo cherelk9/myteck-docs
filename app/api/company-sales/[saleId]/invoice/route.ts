@@ -91,7 +91,7 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     mime_type: "application/pdf",
     size_bytes: pdf.byteLength
   }).select("id").single();
-  if (fileError) {
+  if (fileError || !generatedFile) {
     await db.storage.from("user-documents").remove([storagePath]);
     return jsonError("La facture a été générée, mais l'enregistrement dans le centre de téléchargement a échoué.", 503);
   }
