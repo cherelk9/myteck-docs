@@ -221,6 +221,33 @@ export default function CompanySalesPage() {
     } finally { setBusy(false); }
   }
 
+  async function downloadQuote(quote: Quote) {
+    if (!db) return;
+    const { data: session } = await db.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) { setMessage("Votre session a expiré. Reconnectez-vous."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/company-quotes/" + quote.id + "/pdf", {
+        method: "GET", headers: { Authorization: "Bearer " + token }
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({})) as { error?: string };
+        setMessage(payload.error ?? "Le devis n'a pas pu être téléchargé.");
+      } else {
+        const blob = await response.blob();
+        const fileName = response.headers.get("x-generated-file-name") ?? ("Devis-" + quote.invoice_number + ".pdf");
+        const fileId = response.headers.get("x-generated-file-id");
+        if (fileId) window.dispatchEvent(new CustomEvent("myteck:file-ready", { detail: { id: fileId, fileName, title: "Votre devis est prêt", message: fileName + " a été exporté avec succès." } }));
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a"); anchor.href = url; anchor.download = fileName;
+        document.body.appendChild(anchor); anchor.click(); anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+    } catch { setMessage("Connexion interrompue pendant le téléchargement du devis."); }
+    finally { setBusy(false); }
+  }
+
   async function createQuote() {
     if (!db || !company || !cart.length) return;
     setBusy(true); setMessage("");
@@ -345,7 +372,7 @@ export default function CompanySalesPage() {
         </section>
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Devis de la boutique</h2><p>Les vendeurs consultent leurs devis ; le propriétaire dispose de la vue globale.</p></div><FileText /></div>
-          <div className="docs-panel">{quotes.map(q => <div className="doc-row" key={q.id}><div className="doc-info"><strong>{q.invoice_number}</strong><span>{new Date(q.issue_date).toLocaleDateString("fr-FR")} · Devis</span></div><strong>{money(Number(q.total))}</strong><span className="status">{q.status === "draft" ? "Brouillon" : q.status}</span></div>)}{quotes.length === 0 && <p className="empty">Aucun devis enregistré.</p>}</div>
+          <div className="docs-panel">{quotes.map(q => <div className="doc-row" key={q.id}><div className="doc-info"><strong>{q.invoice_number}</strong><span>{new Date(q.issue_date).toLocaleDateString("fr-FR")} · Devis</span></div><strong>{money(Number(q.total))}</strong><span className="status">{q.status === "draft" ? "Brouillon" : q.status}</span><button className="studio-secondary" disabled={busy} onClick={() => void downloadQuote(q)}><Download size={15} /> PDF</button></div>)}{quotes.length === 0 && <p className="empty">Aucun devis enregistré.</p>}</div>
         </section>
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Historique des ventes</h2><p>Un vendeur ne voit que ses ventes ; les responsables voient toute l’entreprise.</p></div><RefreshCw /></div>
