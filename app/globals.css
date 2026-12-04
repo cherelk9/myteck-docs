@@ -275,8 +275,9 @@
  body:has(.gestion-header) .pwa-state{bottom:calc(12px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
 }
 @media(max-width:380px){
- .gestion-header-nav{grid-template-columns:1fr}
- .gestion-header-nav .studio-back{justify-content:flex-start;padding:9px 11px}
+ .gestion-header-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gestion-header-nav .studio-back{justify-content:center;padding:9px 7px}
+ .gestion-header-nav .studio-back:nth-child(3){grid-column:1/-1}
  .studio-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
  .studio-tabs button{font-size:11px}
 }
