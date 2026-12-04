@@ -55,7 +55,8 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     card: "Carte bancaire",
     other: "Autre"
   };
-  const formatFcfa = (value: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(value) || 0) + " FCFA";
+  const formatNumber = (value: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(value) || 0);
+  const formatFcfa = (value: number) => formatNumber(value) + " FCFA";
   const lines = [
     "FACTURE " + invoice.invoice_number,
     "Entreprise : " + (company?.name ?? "Entreprise"),
@@ -69,7 +70,7 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     "Montant encaissé : " + formatFcfa(Number(sale.amount_paid)),
     "Reste à payer : " + formatFcfa(Number(invoice.total) - Number(sale.amount_paid)),
     "----------------------------------------------",
-    ...items.map((item, index) => (index + 1) + ". " + item.description + " | " + item.quantity + " x " + formatFcfa(Number(item.unit_price)) + " = " + formatFcfa(Number(item.line_total))),
+    ...items.map((item, index) => (index + 1) + ". " + item.description + " | " + item.quantity + " x " + formatNumber(Number(item.unit_price)) + " = " + formatFcfa(Number(item.line_total))),
     "----------------------------------------------",
     "TOTAL : " + formatFcfa(Number(invoice.total)),
     "Statut : " + (invoice.status === "paid" ? "Payée" : invoice.status === "partially_paid" ? "Partiellement payée" : "À régler"),
