@@ -184,11 +184,11 @@ export default function GestionPage(){
     const nextQty=oldQty+(stockType==="purchase"?qty:-qty);
     if(nextQty<0){setMessage("Stock insuffisant pour enregistrer cette vente.");return;}
     const unitCost=Number(product.purchase_price);
-    const transactionAmount=qty*(stockType==="purchase"?Number(product.purchase_price):Number(product.sale_price));
+    const transactionAmount=qty*Number(product.purchase_price);
     setBusy(true);
     const changed=await db.from("products").update({quantity:nextQty,updated_at:new Date().toISOString()}).eq("id",product.id).eq("user_id",userId);
     if(changed.error){setMessage(changed.error.message);setBusy(false);return;}
-    const movement=await db.from("stock_movements").insert({user_id:userId,product_id:product.id,movement_type:stockType,quantity:qty,unit_cost:unitCost,sale_price:stockType==="sale"?Number(product.sale_price):0,reference:stockRef.trim()||null});
+    const movement=await db.from("stock_movements").insert({user_id:userId,product_id:product.id,movement_type:stockType,quantity:qty,unit_cost:unitCost,sale_price:0,reference:stockRef.trim()||null});
     if(movement.error){
       await db.from("products").update({quantity:oldQty}).eq("id",product.id).eq("user_id",userId);
       setMessage("Mouvement non enregistré : "+movement.error.message);
