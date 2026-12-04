@@ -22,7 +22,7 @@ create or replace function public.record_personal_product_sale(
   p_reference text default null
 ) returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path=''
 as $$
 declare
