@@ -80,12 +80,9 @@ export default function GestionPage(){
     const signedProducts=await Promise.all(((p.data??[]) as Product[]).map(async product=>{if(!product.image_url)return product;const bucket=product.company_id?"company-product-images":"product-images";const {data:signed}=await db.storage.from(bucket).createSignedUrl(product.image_url,3600);return {...product,image_url:signed?.signedUrl??null};}));
     setProducts(signedProducts);
     const dayStart=new Date();dayStart.setHours(0,0,0,0);
-    const [{data:salesToday},{data:receiptsToday}]=await Promise.all([
-      db.from("stock_movements").select("quantity,unit_cost").eq("user_id",uid).eq("movement_type","sale").gte("occurred_at",dayStart.toISOString()),
-      db.from("cash_transactions").select("amount").eq("user_id",uid).eq("transaction_type","income").eq("category","sale").eq("transaction_date",today())
-    ]);
+    const {data:salesToday}=await db.from("stock_movements").select("quantity,unit_cost,sale_price").eq("user_id",uid).eq("movement_type","sale").gte("occurred_at",dayStart.toISOString());
     setDailyCostOfGoods((salesToday??[]).reduce((sum,row)=>sum+Number(row.quantity)*Number(row.unit_cost),0));
-    setDailyRevenue((receiptsToday??[]).reduce((sum,row)=>sum+Number(row.amount),0));
+    setDailyRevenue((salesToday??[]).reduce((sum,row)=>sum+Number(row.quantity)*Number(row.sale_price??0),0));
     setInvoices((i.data??[]) as Invoice[]);
     setDebts((d.data??[]) as Debt[]);
     setCash((t.data??[]) as Cash[]);
@@ -178,17 +175,18 @@ export default function GestionPage(){
     const oldQty=Number(product.quantity);
     const nextQty=oldQty+(stockType==="purchase"?qty:-qty);
     if(nextQty<0){setMessage("Stock insuffisant pour enregistrer cette vente.");return;}
-    const unitCost=stockType==="purchase"?Number(product.purchase_price):Number(product.sale_price);
+    const unitCost=Number(product.purchase_price);
+    const transactionAmount=qty*(stockType==="purchase"?Number(product.purchase_price):Number(product.sale_price));
     setBusy(true);
     const changed=await db.from("products").update({quantity:nextQty,updated_at:new Date().toISOString()}).eq("id",product.id).eq("user_id",userId);
     if(changed.error){setMessage(changed.error.message);setBusy(false);return;}
-    const movement=await db.from("stock_movements").insert({user_id:userId,product_id:product.id,movement_type:stockType,quantity:qty,unit_cost:unitCost,reference:stockRef.trim()||null});
+    const movement=await db.from("stock_movements").insert({user_id:userId,product_id:product.id,movement_type:stockType,quantity:qty,unit_cost:unitCost,sale_price:stockType==="sale"?Number(product.sale_price):0,reference:stockRef.trim()||null});
     if(movement.error){
       await db.from("products").update({quantity:oldQty}).eq("id",product.id).eq("user_id",userId);
       setMessage("Mouvement non enregistré : "+movement.error.message);
       setBusy(false);return;
     }
-    const cashResult=await db.from("cash_transactions").insert({user_id:userId,transaction_type:stockType==="purchase"?"expense":"income",category:stockType==="purchase"?"purchase":"sale",description:(stockType==="purchase"?"Achat de stock — ":"Vente de stock — ")+product.name,amount:qty*unitCost,transaction_date:today(),reference:stockRef.trim()||null});
+    const cashResult=await db.from("cash_transactions").insert({user_id:userId,transaction_type:stockType==="purchase"?"expense":"income",category:stockType==="purchase"?"purchase":"sale",description:(stockType==="purchase"?"Achat de stock — ":"Vente de stock — ")+product.name,amount:transactionAmount,transaction_date:today(),reference:stockRef.trim()||null});
     setMessage(cashResult.error?"Stock actualisé ; l’écriture comptable automatique a échoué : "+cashResult.error.message:"Mouvement de stock et écriture comptable enregistrés.");
     setStockQty("1");setStockRef("");await refresh();setBusy(false);
   }
