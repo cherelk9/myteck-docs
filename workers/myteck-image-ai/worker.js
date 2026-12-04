@@ -67,6 +67,7 @@ function cors(origin) {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "86400",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "Vary": "Origin"
   };
 }
@@ -78,7 +79,8 @@ function json(data, status, origin) {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
-      ...cors(origin)
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+      ...(ALLOWED_ORIGINS.has(origin) ? cors(origin) : {})
     }
   });
 }
