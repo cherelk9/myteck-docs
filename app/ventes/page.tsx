@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download, FileText } from "lucide-react";
+import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download, FileText, Crown, UserRound } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 import { notifyUser } from "@/lib/notifications";
 
@@ -325,7 +325,7 @@ export default function CompanySalesPage() {
             <button type="button" className="studio-secondary" onClick={() => setSellerCredentials(null)}>Masquer</button>
           </div>}
           <div className="docs-panel">{members.map(m => <div className="doc-row" key={m.id}>
-            <div className="doc-info"><strong>{m.name}</strong><span>{m.phone || "Téléphone non renseigné"} · {m.login_email || "Identifiant interne non disponible"}</span></div>
+            {m.role === "owner" ? <Crown size={17} aria-label="Propriétaire" /> : m.role === "seller" ? <UserRound size={17} aria-label="Vendeur" /> : <Users size={17} aria-label="Directeur" />}<div className="doc-info"><strong>{m.name}</strong><span>{m.role === "owner" ? "Propriétaire" : m.role === "director" ? "Directeur" : "Vendeur"} · {m.phone || "Téléphone non renseigné"} · {m.login_email || "Identifiant interne non disponible"}</span></div>
             <span className="status">{m.active ? "Actif" : "Supprimé"}</span>
             {m.role === "seller" && m.active && <><button className="studio-secondary" disabled={busy} onClick={() => void resetMemberPassword(m)}>Réinitialiser</button><button className="studio-secondary" disabled={busy} onClick={() => void removeMember(m)}>Supprimer</button></>}
           </div>)}</div>
