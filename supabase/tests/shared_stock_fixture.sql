@@ -29,7 +29,7 @@ language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create function auth.jwt() returns jsonb
 language sql stable
-as $ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $;
+as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 insert into storage.buckets(id,name,public)
 values ('user-documents','user-documents',false)
 on conflict (id) do nothing;
