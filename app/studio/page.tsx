@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import Link from "next/link";
-import Image from "next/image";
+import Image as NextImage from "next/image";
 import { ArrowLeft, Languages, FileText, Image as ImageIcon, Download, WandSparkles, LoaderCircle, Printer, Upload, RotateCcw, ScanText } from "lucide-react";
 type PdfTextItem={str?:string;hasEOL?:boolean};
 type PdfPage={getTextContent():Promise<{items:PdfTextItem[]}>;getViewport(options:{scale:number}):{width:number;height:number};render(options:{canvasContext:CanvasRenderingContext2D;viewport:unknown}):{promise:Promise<void>}};
@@ -113,6 +113,7 @@ export default function StudioPage() {
         canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
         const context=canvas.getContext("2d");if(!context)throw new Error("Impossible de préparer une page pour l’OCR.");
         await page.render({canvasContext:context,viewport}).promise;
+        if(!ocrWorker)throw new Error("Le module OCR n’a pas pu démarrer.");
         const result=await ocrWorker.recognize(canvas);
         pages.push("[Page "+pageNo+"]\n"+(result.data.text||""));
         canvas.width=0;canvas.height=0;
@@ -320,7 +321,7 @@ export default function StudioPage() {
         <div className="studio-card-title"><div><h2>Retouche d’image</h2><p>Importez une image et ajustez sa luminosité, son contraste et sa saturation directement dans votre navigateur.</p></div><ImageIcon size={22}/></div>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={e=>loadImage(e.target.files?.[0])}/>
         <button className="studio-upload" onClick={()=>fileRef.current?.click()}><Upload size={18}/> Choisir une image</button>
-        {imageUrl && <><div className="image-editor-preview"><Image src={imageUrl} alt="Aperçu de l’image à retoucher" width={900} height={650} unoptimized style={{width:"100%",height:"auto",filter:imageFilter}}/></div><div className="image-controls"><label>Luminosité <strong>{brightness}%</strong><input type="range" min="30" max="180" value={brightness} onChange={e=>setBrightness(Number(e.target.value))}/></label><label>Contraste <strong>{contrast}%</strong><input type="range" min="30" max="180" value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label><label>Saturation <strong>{saturation}%</strong><input type="range" min="0" max="200" value={saturation} onChange={e=>setSaturation(Number(e.target.value))}/></label></div><div className="studio-actions"><button className="studio-primary" onClick={exportImage}><Download size={16}/> Exporter l’image PNG</button><button className="studio-secondary" onClick={()=>{setBrightness(100);setContrast(100);setSaturation(100);}}><RotateCcw size={16}/> Réinitialiser</button></div></>}
+        {imageUrl && <><div className="image-editor-preview"><NextImage src={imageUrl} alt="Aperçu de l’image à retoucher" width={900} height={650} unoptimized style={{width:"100%",height:"auto",filter:imageFilter}}/></div><div className="image-controls"><label>Luminosité <strong>{brightness}%</strong><input type="range" min="30" max="180" value={brightness} onChange={e=>setBrightness(Number(e.target.value))}/></label><label>Contraste <strong>{contrast}%</strong><input type="range" min="30" max="180" value={contrast} onChange={e=>setContrast(Number(e.target.value))}/></label><label>Saturation <strong>{saturation}%</strong><input type="range" min="0" max="200" value={saturation} onChange={e=>setSaturation(Number(e.target.value))}/></label></div><div className="studio-actions"><button className="studio-primary" onClick={exportImage}><Download size={16}/> Exporter l’image PNG</button><button className="studio-secondary" onClick={()=>{setBrightness(100);setContrast(100);setSaturation(100);}}><RotateCcw size={16}/> Réinitialiser</button></div></>}
         <canvas ref={canvasRef} hidden/>
         <p className="studio-hint">Cette première version fournit une retouche locale non destructive. La génération d’images par IA, la suppression d’arrière-plan et la correction générative nécessitent un fournisseur IA.</p>
       </section>}
