@@ -236,8 +236,9 @@
 .myteck-file-toast-icon.is-error{background:linear-gradient(145deg,#e85b68,#c9364a);box-shadow:0 5px 13px rgba(201,54,74,.2)}
 .myteck-file-toast-icon.is-success{background:linear-gradient(145deg,#20b982,#13845d);box-shadow:0 5px 13px rgba(32,185,130,.2)}
 .myteck-file-toast-icon.is-info{background:linear-gradient(145deg,#3978ff,#1d55c8)}
-.cv-fields{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
-.cv-fields>label,.cv-fields>.wide{min-width:0;max-width:100%}
+.cv-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+.cv-fields>label,.cv-fields>.wide{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;width:100%;max-width:100%;box-sizing:border-box}
 .cv-fields input,.cv-fields select,.cv-fields textarea{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
-.cv-fields input[type="date"]{min-width:0;width:100%;max-width:100%;padding-right:8px;font-size:14px}
+.cv-fields input[type="date"]{min-width:0;width:100%;max-width:100%;padding:11px 8px;font-size:14px;box-sizing:border-box;appearance:none;-webkit-appearance:none}
+.cv-fields .wide{grid-column:1/-1}
 @media(max-width:640px){.cv-fields{grid-template-columns:minmax(0,1fr)}.cv-fields>.wide{grid-column:1}}
