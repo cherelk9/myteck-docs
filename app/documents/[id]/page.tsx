@@ -19,9 +19,26 @@ const value=expression();skip();if(i!==arithmetic.length||!Number.isFinite(value
 export default function DocumentEditor(){
  const params=useParams<{id:string}>(),router=useRouter(),supabase=getSupabase();
  const [doc,setDoc]=useState<Doc|null>(null),[title,setTitle]=useState(""),[body,setBody]=useState(""),[cells,setCells]=useState<Sheet>({}),[rows,setRows]=useState(20),[cols,setCols]=useState(8),[busy,setBusy]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState("");
- useEffect(()=>{let active=true;async function load(){if(!supabase){setMessage("Configuration Supabase manquante.");setBusy(false);return;}const {data:auth}=await supabase.auth.getUser();if(!auth.user){router.replace("/");return;}const {data,error}=await supabase.from("documents").select("id,title,document_type,language,status,content_json").eq("id",params.id).eq("user_id",auth.user.id).single();if(!active)return;if(error||!data)setMessage("Document introuvable ou accès non autorisé.");else{setDoc(data as Doc);setTitle(data.title);const c=data.content_json??{};if(data.document_type==="spreadsheet"){setCells(c.sheet?.cells??{});setRows(c.sheet?.rows??20);setCols(c.sheet?.cols??8);}else setBody(typeof c.text==="string"?c.text:Array.isArray(c.blocks)?c.blocks.map((b:ContentBlock)=>typeof b==="string"?b:b.text??"").join("
-
-"):"");}setBusy(false);}void load();return()=>{active=false;};},[params.id,router,supabase]);
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   if(!supabase){setMessage("Configuration Supabase manquante.");setBusy(false);return;}
+   const {data:auth}=await supabase.auth.getUser();
+   if(!auth.user){router.replace("/");return;}
+   const {data,error}=await supabase.from("documents").select("id,title,document_type,language,status,content_json").eq("id",params.id).eq("user_id",auth.user.id).single();
+   if(!active)return;
+   if(error||!data)setMessage("Document introuvable ou accès non autorisé.");
+   else{
+    setDoc(data as Doc);setTitle(data.title);
+    const c=data.content_json??{};
+    if(data.document_type==="spreadsheet"){setCells(c.sheet?.cells??{});setRows(c.sheet?.rows??20);setCols(c.sheet?.cols??8);}
+    else setBody(typeof c.text==="string"?c.text:Array.isArray(c.blocks)?c.blocks.map((b:ContentBlock)=>typeof b==="string"?b:b.text??"").join("\n\n"):"");
+   }
+   setBusy(false);
+  }
+  void load();
+  return()=>{active=false;};
+ },[params.id,router,supabase]);
  async function persist(status:"draft"|"ready"){if(!supabase||!doc)return;setSaving(true);setMessage("");const content=doc.document_type==="spreadsheet"?{sheet:{rows,cols,cells}}:{text:body};const nextTitle=title.trim()||"Document sans titre";const {error}=await supabase.from("documents").update({title:nextTitle,content_json:content,status,updated_at:new Date().toISOString()}).eq("id",doc.id);setMessage(error?error.message:status==="ready"?"Document enregistré et marqué « Prêt à utiliser ».":"Modifications enregistrées.");if(!error)setDoc({...doc,title:nextTitle,content_json:content,status});setSaving(false);}
  async function save(){await persist("draft");}
  async function markReady(){await persist("ready");}
