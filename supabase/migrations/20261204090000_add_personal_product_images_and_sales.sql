@@ -1,5 +1,6 @@
 -- MyTeck Docs: images privées des produits personnels et ventes atomiques.
 alter table public.products add column if not exists image_url text, add column if not exists brand text;
+alter table public.stock_movements add column if not exists sale_price numeric(14,2) not null default 0 check (sale_price >= 0);
 
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('product-images','product-images',false,5242880,array['image/jpeg','image/png','image/webp'])
@@ -50,8 +51,8 @@ begin
   update public.products set quantity=quantity-p_quantity,updated_at=now()
   where id=p_product_id and user_id=v_user;
 
-  insert into public.stock_movements(user_id,product_id,movement_type,quantity,unit_cost,reference,notes)
-  values(v_user,p_product_id,'sale',p_quantity,v_product.purchase_price,
+  insert into public.stock_movements(user_id,product_id,movement_type,quantity,unit_cost,sale_price,reference,notes)
+  values(v_user,p_product_id,'sale',p_quantity,v_product.purchase_price,v_product.sale_price,
     coalesce(v_ref,'VENTE-'||to_char(now(),'YYYYMMDD-HH24MISS')),
     'Vente enregistrée depuis le bouton Vendu');
 
