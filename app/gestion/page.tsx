@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Users, Package, FileText, Wallet, BellRing, Plus, LoaderCircle, Printer, TrendingUp, TrendingDown, AlertTriangle, Phone, CheckCircle2 } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { notifyUser } from "@/lib/notifications";
 
 type Tab = "overview" | "customers" | "products" | "invoices" | "debts" | "cash";
 type Customer = { id:string; name:string; phone:string|null; email:string|null };
@@ -24,13 +25,7 @@ export default function GestionPage(){
   const [userId,setUserId]=useState("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
-  const setMessage = (message: string) => {
-    if (!message) return;
-    const kind = /erreur|impossible|échec|échoué|introuvable|refusé|expiré|indisponible|invalide|doit être|choisissez|saisissez/i.test(message) ? "error" : "success";
-    window.dispatchEvent(new CustomEvent("myteck:notify", {
-      detail: { kind, title: kind === "error" ? "Gestion · Erreur" : "Gestion · Confirmation", message }
-    }));
-  };
+  const setMessage = (message: string) => notifyUser(message, undefined, "Gestion");
   const [customers,setCustomers]=useState<Customer[]>([]);
   const [products,setProducts]=useState<Product[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
