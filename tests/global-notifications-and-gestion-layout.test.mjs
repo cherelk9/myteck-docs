@@ -107,14 +107,15 @@ test("Gestion navigation keeps shared sales and downloads inside an exclusive le
 });
 
 
-test("Studio keeps intelligent tools in a persistent vertical sidebar", () => {
-  assert.match(studio, /className="studio-tools-sidebar"/);
-  assert.match(studio, /className="studio-tabs studio-tools-nav"/);
+test("Studio intelligent tools stay in a horizontal scrolling row with content underneath", () => {
+  assert.match(studio, /<nav className="studio-tabs studio-tools-nav" aria-label="Outils intelligents">/);
+  assert.ok(studio.indexOf('<nav className="studio-tabs studio-tools-nav"') < studio.indexOf('{tab==="ai"'));
+  assert.doesNotMatch(studio, /studio-tools-sidebar|studio-layout|studio-workspace/);
   for (const label of ["Assistant IA", "Traduction", "OCR", "Créateur de CV", "Retouche d’image"]) {
-    assert.ok(studio.includes(label), "missing sidebar item: " + label);
+    assert.ok(studio.includes(label), "missing horizontal tool: " + label);
   }
-  assert.match(css, /\.studio-layout\{display:grid;grid-template-columns:232px minmax\(0,1fr\)/);
-  assert.match(css, /\.studio-tools-nav\{display:flex;flex-direction:column/);
+  assert.match(css, /\.studio-page \.studio-tabs\{[\s\S]*?display:flex;[\s\S]*?flex-wrap:nowrap;[\s\S]*?overflow-x:auto/);
+  assert.match(css, /\.studio-page \.studio-tabs button\{[\s\S]*?flex:0 0 auto;[\s\S]*?white-space:nowrap/);
 });
 
 test("global notification sounds cover database inserts outside the dashboard and unlock on touch", () => {
