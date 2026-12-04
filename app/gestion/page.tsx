@@ -56,6 +56,8 @@ export default function GestionPage(){
   const [cashDescription,setCashDescription]=useState("");
   const [cashCategory,setCashCategory]=useState("other");
   const [cashAmount,setCashAmount]=useState("");
+  const [reportStart,setReportStart]=useState(()=>{const d=new Date();d.setDate(d.getDate()-6);return d.toLocaleDateString("en-CA");});
+  const [reportEnd,setReportEnd]=useState(()=>new Date().toLocaleDateString("en-CA"));
 
   const load=useCallback(async(uid:string)=>{
     if(!db)return;
@@ -131,6 +133,21 @@ export default function GestionPage(){
   const pendingInvoices=invoices.filter(i=>i.document_type!=="quote"&&Number(i.total)>Number(i.paid_amount));
 
   async function refresh(){if(userId)await load(userId);}
+  async function generateReport(e:React.FormEvent){
+    e.preventDefault();
+    if(!db||!reportStart||!reportEnd||reportStart>reportEnd){setMessage("Choisissez une période valide pour le rapport.");return;}
+    setBusy(true);setMessage("");
+    try{
+      const {data:sessionData,error:sessionError}=await db.auth.getSession();
+      const token=sessionData.session?.access_token;
+      if(sessionError||!token){setMessage("Votre session a expiré. Reconnectez-vous.");setBusy(false);return;}
+      const response=await fetch("/api/gestion/report",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({startDate:reportStart,endDate:reportEnd})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error??"La génération du rapport a échoué.");
+      setMessage(result.message??"Rapport prêt dans le centre de téléchargement.");
+    }catch(error){setMessage(error instanceof Error?error.message:"Une erreur est survenue pendant la génération.");}
+    finally{setBusy(false);}
+  }
   async function addCustomer(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);const {error}=await db.from("customers").insert({user_id:userId,name:customerName.trim(),phone:customerPhone.trim()||null,email:customerEmail.trim()||null});setMessage(error?.message??"Client enregistré.");if(!error){setCustomerName("");setCustomerPhone("");setCustomerEmail("");await refresh();}setBusy(false);}
   async function addProduct(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);const {error}=await db.from("products").insert({user_id:userId,name:productName.trim(),sku:productSku.trim()||null,quantity:Number(productQty),min_quantity:Number(productMin),purchase_price:Number(productBuy),sale_price:Number(productSell)});setMessage(error?.message??"Produit enregistré.");if(!error){setProductName("");setProductSku("");await refresh();}setBusy(false);}
   async function moveStock(e:React.FormEvent){
@@ -208,6 +225,16 @@ export default function GestionPage(){
             {pendingInvoices.map(i=><p className="notice" key={i.id}>Facture {i.invoice_number} — reste {money(Number(i.total)-Number(i.paid_amount))}</p>)}
           </>}
         </div>
+        <section className="studio-card">
+          <div className="studio-card-title"><div><h2>Rapport d’activité PDF</h2><p>Générez un bilan professionnel de votre activité sur la période choisie.</p></div><FileText/></div>
+          <form className="cv-fields" onSubmit={generateReport}>
+            <label>Du<input type="date" value={reportStart} max={reportEnd} onChange={e=>setReportStart(e.target.value)} required/></label>
+            <label>Au<input type="date" value={reportEnd} min={reportStart} onChange={e=>setReportEnd(e.target.value)} required/></label>
+            <div className="wide"><button className="studio-primary" disabled={busy}><FileText size={16}/>{busy?"Génération du rapport…":"Générer le rapport PDF"}</button></div>
+            <div className="wide"><Link href="/telechargements" className="studio-secondary"><Printer size={15}/> Ouvrir le centre de téléchargement</Link></div>
+          </form>
+          <p className="studio-hint">Le PDF récapitule les recettes, dépenses, factures, créances et stocks. Il est enregistré dans votre espace privé et une notification vous informe lorsqu’il est prêt.</p>
+        </section>
         <div className="quick-grid">
           <button className="quick-card" onClick={()=>setTab("customers")}><Users/><strong>Ajouter un client</strong><span>Enregistrer ses coordonnées</span></button>
           <button className="quick-card" onClick={()=>setTab("invoices")}><FileText/><strong>Créer un devis ou une facture</strong><span>Générer un document commercial</span></button>
