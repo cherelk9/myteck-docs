@@ -38,6 +38,10 @@ export default function CompanySalesPage() {
   const [productQty, setProductQty] = useState("0");
   const [productPrice, setProductPrice] = useState("0");
   const [productImage, setProductImage] = useState<File | null>(null);
+  const [restockProduct, setRestockProduct] = useState("");
+  const [restockQuantity, setRestockQuantity] = useState("1");
+  const [restockUnitCost, setRestockUnitCost] = useState("0");
+  const [restockReference, setRestockReference] = useState("");
   const [selectedProduct, setSelectedProduct] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [cart, setCart] = useState<Array<{ product_id: string; quantity: number }>>([]);
@@ -143,6 +147,31 @@ export default function CompanySalesPage() {
     });
     if (error || !data?.credentials) setMessage(data?.error || error?.message || "Le renouvellement a échoué.");
     else setSellerCredentials(data.credentials as SellerCredentials);
+    setBusy(false);
+  }
+
+  async function restockStock(e: React.FormEvent) {
+    e.preventDefault();
+    if (!db || !company || !restockProduct) return;
+    const qty = Number(restockQuantity);
+    const cost = Number(restockUnitCost);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) {
+      setMessage("Vérifiez la quantité et le coût unitaire.");
+      return;
+    }
+    setBusy(true); setMessage("");
+    const { data, error } = await db.rpc("add_company_stock", {
+      p_company_id: company.id, p_product_id: restockProduct,
+      p_quantity: qty, p_unit_cost: cost,
+      p_reference: restockReference.trim() || null, p_notes: null
+    });
+    if (error) setMessage(error.message);
+    else {
+      const result = data as { product_name?: string; new_quantity?: number };
+      setMessage("Stock réapprovisionné : " + (result.product_name ?? "Produit") + " — nouvelle quantité : " + result.new_quantity);
+      setRestockQuantity("1"); setRestockUnitCost("0"); setRestockReference("");
+      await refresh();
+    }
     setBusy(false);
   }
 
@@ -349,6 +378,16 @@ export default function CompanySalesPage() {
             <strong>{p.quantity} {p.unit}</strong>
           </div>)}{products.length === 0 && <p className="empty">Aucun produit dans le stock partagé.</p>}</div>
         </section>
+        {canAddProducts && <section className="studio-card">
+          <div className="studio-card-title"><div><h2>Réapprovisionner le stock</h2><p>Ajoutez une entrée de stock. Le mouvement est enregistré dans l’historique.</p></div><Package /></div>
+          <form className="cv-fields" onSubmit={restockStock}>
+            <label className="wide">Produit<select value={restockProduct} onChange={e => setRestockProduct(e.target.value)} required><option value="">Sélectionner un produit</option>{products.map(p => <option key={p.id} value={p.id}>{p.name} — {p.quantity} {p.unit}</option>)}</select></label>
+            <label>Quantité ajoutée<input type="number" min="0.001" step="0.001" value={restockQuantity} onChange={e => setRestockQuantity(e.target.value)} required /></label>
+            <label>Coût unitaire (FCFA)<input type="number" min="0" step="1" value={restockUnitCost} onChange={e => setRestockUnitCost(e.target.value)} required /></label>
+            <label className="wide">Référence (facultatif)<input value={restockReference} onChange={e => setRestockReference(e.target.value)} maxLength={120} placeholder="Bon d’entrée, fournisseur…" /></label>
+            <div className="wide"><button className="studio-primary" disabled={busy || !products.length}><Plus size={16} /> Ajouter au stock</button></div>
+          </form>
+        </section>}
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Enregistrer une vente</h2><p>Le prix est recalculé côté serveur et le stock est décrémenté dans une transaction atomique.</p></div><ShoppingCart /></div>
           <form className="cv-fields" onSubmit={addToCart}>
