@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Users, Package, FileText, Wallet, BellRing, Plus, LoaderCircle, Printer, TrendingUp, TrendingDown, AlertTriangle, Phone, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Menu, X, Users, Package, FileText, Wallet, BellRing, Plus, LoaderCircle, Printer, TrendingUp, TrendingDown, AlertTriangle, Phone, CheckCircle2 } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 import { notifyUser } from "@/lib/notifications";
 
@@ -22,6 +22,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 export default function GestionPage(){
   const db=getSupabase();
   const [tab,setTab]=useState<Tab>("overview");
+  const [gestionMenuOpen,setGestionMenuOpen]=useState(false);
   const [userId,setUserId]=useState("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
@@ -240,7 +241,8 @@ export default function GestionPage(){
 
   if(loading)return <div className="auth-form"><LoaderCircle className="spin"/> Chargement de votre gestion…</div>;
   return <main className="studio-page">
-    <header className="studio-header gestion-header"><nav className="gestion-header-nav" aria-label="Navigation de gestion"><Link href="/" className="studio-back"><ArrowLeft size={17}/> Tableau de bord</Link><Link href="/ventes" className="studio-back"><Package size={16}/> Ventes partagées</Link><Link href="/telechargements" className="studio-back"><FileText size={16}/> Téléchargements</Link></nav><div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div><span className="studio-pill">Gestion d’activité</span></header>
+    <header className="studio-header gestion-header"><div className="gestion-header-start"><Link href="/" className="studio-back"><ArrowLeft size={17}/> Tableau de bord</Link><button type="button" className="gestion-menu-trigger" aria-label="Ouvrir le menu de gestion" aria-expanded={gestionMenuOpen} aria-controls="gestion-side-menu" onClick={()=>setGestionMenuOpen(true)}><Menu size={18}/><span>Menu</span></button></div><div className="brand"><div className="brand-mark">M</div><div className="brand-name">myteck<span>docs</span></div></div><span className="studio-pill">Gestion d’activité</span></header>
+    {gestionMenuOpen&&<div className="gestion-drawer-layer" onMouseDown={(event)=>{if(event.target===event.currentTarget)setGestionMenuOpen(false);}}><aside id="gestion-side-menu" className="gestion-drawer" role="dialog" aria-modal="true" aria-label="Menu de gestion"><div className="gestion-drawer-head"><div><span className="gestion-drawer-kicker">MYTECK DOCS</span><strong>Navigation</strong></div><button type="button" className="gestion-drawer-close" aria-label="Fermer le menu" onClick={()=>setGestionMenuOpen(false)}><X size={19}/></button></div><nav className="gestion-drawer-links" aria-label="Sections complémentaires"><Link href="/ventes" onClick={()=>setGestionMenuOpen(false)}><Package size={18}/><span>Ventes partagées</span><ArrowLeft className="gestion-drawer-arrow" size={15}/></Link><Link href="/telechargements" onClick={()=>setGestionMenuOpen(false)}><FileText size={18}/><span>Téléchargements</span><ArrowLeft className="gestion-drawer-arrow" size={15}/></Link></nav></aside></div>}
     <section className="studio-wrap">
       <div className="eyebrow">Gestion de votre activité</div><h1>Votre gestion, au même endroit.</h1><p className="studio-lead">Clients, factures, dettes, stocks et suivi de trésorerie — sans service de paiement connecté.</p>
 
