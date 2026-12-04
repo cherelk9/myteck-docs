@@ -40,20 +40,14 @@ Deno.serve(async (req) => {
   if (!token) return response({ error: "Connexion requise." }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceKey) return response({ error: "Configuration serveur incomplète." }, 503);
-
-  const callerClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: authData, error: authError } = await callerClient.auth.getUser(token);
-  if (authError || !authData.user) return response({ error: "Session invalide." }, 401);
+  if (!supabaseUrl || !serviceKey) return response({ error: "Configuration serveur incomplète." }, 503);
 
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  const { data: authData, error: authError } = await admin.auth.getUser(token);
+  if (authError || !authData.user) return response({ error: "Session invalide." }, 401);
 
   let payload: { action?: string; company_id?: string; name?: string; phone?: string; user_id?: string };
   try { payload = await req.json(); } catch { return response({ error: "Requête invalide." }, 400); }
