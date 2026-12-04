@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { ArrowRight, LoaderCircle, ShieldCheck } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import Link from "next/link";
 
 const validOtpTypes: EmailOtpType[] = ["signup", "invite", "magiclink", "recovery", "email_change", "email"];
 
@@ -90,7 +91,7 @@ export default function ConfirmAccountPage() {
           <div className="eyebrow">Sécurité du compte</div>
           <h2>Confirmation de votre compte</h2>
           <p>{message}</p>
-          {failed && <a className="primary" href="/" style={{ textDecoration: "none", justifyContent: "center" }}>Retour à la connexion <ArrowRight size={16} /></a>}
+          {failed && <Link className="primary" href="/" style={{ textDecoration: "none", justifyContent: "center" }}>Retour à la connexion <ArrowRight size={16} /></Link>}
           {!failed && <div className="switch-auth"><LoaderCircle className="spin" size={18} /> <ShieldCheck size={18} /> Connexion sécurisée à Myteck Docs</div>}
         </div>
       </section>
