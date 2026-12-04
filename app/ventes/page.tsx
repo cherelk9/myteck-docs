@@ -24,7 +24,7 @@ export default function CompanySalesPage() {
   const [members, setMembers] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const setMessage = (message: string) => notifyUser(message);
+  const setMessage = useCallback((message: string) => notifyUser(message), []);
   const [companyName, setCompanyName] = useState("");
   const [memberId, setMemberId] = useState("");
   const [memberRole, setMemberRole] = useState<"seller" | "director">("seller");
