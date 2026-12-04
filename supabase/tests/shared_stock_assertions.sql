@@ -43,14 +43,20 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 select set_config('test.company_id', :'company_id', false);
+insert into storage.objects(bucket_id,name,owner_id)
+values ('company-product-images', current_setting('test.company_id') || '/22222222-2222-4222-8222-222222222222/seller-upload.jpg', auth.uid());
+
+insert into public.products(user_id,company_id,sku,name,quantity,sale_price)
+values (auth.uid(),current_setting('test.company_id')::uuid,'SELLER-NEW','Produit ajouté par vendeur',2,250);
+
 do $body$
 begin
-  if (select count(*) from storage.objects where bucket_id='company-product-images') <> 1 then
-    raise exception 'Company seller cannot read shared product image';
+  if (select count(*) from storage.objects where bucket_id='company-product-images') <> 2 then
+    raise exception 'Company seller cannot read shared product images or upload their own';
   end if;
   begin
-    insert into storage.objects(bucket_id,name,owner_id) values ('company-product-images', current_setting('test.company_id') || '/22222222-2222-4222-8222-222222222222/forbidden.jpg', auth.uid());
-    raise exception 'TEST_EXPECTED_IMAGE_UPLOAD_DENIED_NOT_RAISED';
+    insert into storage.objects(bucket_id,name,owner_id) values ('company-product-images', current_setting('test.company_id') || '/11111111-1111-4111-8111-111111111111/forbidden.jpg', auth.uid());
+    raise exception 'TEST_EXPECTED_CROSS_USER_IMAGE_UPLOAD_DENIED_NOT_RAISED';
   exception when insufficient_privilege then
     null;
   end;
@@ -73,6 +79,13 @@ select invoice_id::text as invoice_id
 from public.company_sales
 where id = :'sale_id'::uuid \gset
 select set_config('test.invoice_id', :'invoice_id', false);
+select (public.record_company_quote(
+  :'company_id',
+  '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
+  'Client devis test',
+  '+237600000001'
+)->>'quote_id') as quote_id \\gset
+select set_config('test.quote_id', :'quote_id', false);
 
 do $$
 declare v_msg text;
@@ -94,6 +107,12 @@ begin
   end if;
   if (public.verify_company_invoice((select verification_token from public.invoices where id=current_setting('test.invoice_id')::uuid))->>'valid')::boolean is distinct from true then
     raise exception 'Invoice verification token did not validate';
+  end if;
+  if (select count(*) from public.invoices where id=current_setting('test.quote_id')::uuid and company_id=current_setting('test.company_id')::uuid and document_type='quote' and total=100) <> 1 then
+    raise exception 'Seller company quote was not created with the server-side price';
+  end if;
+  if (select count(*) from public.invoice_items where invoice_id=current_setting('test.quote_id')::uuid) <> 1 then
+    raise exception 'Seller company quote line was not created';
   end if;
   if (select count(*) from public.notifications where user_id='22222222-2222-4222-8222-222222222222' and kind='sale') <> 1 then
     raise exception 'Invoice-ready notification was not generated';
@@ -181,6 +200,9 @@ begin
   end if;
   if (select count(*) from public.invoices where id=current_setting('test.sale_c_invoice_id')::uuid and paid_amount=50 and status='partially_paid') <> 1 then
     raise exception 'Invoice payment status was not updated';
+  end if;
+  if (select count(*) from public.invoices where document_type='quote') <> 0 then
+    raise exception 'Seller can read another seller quote';
   end if;
   if (select count(*) from public.cash_transactions where user_id=auth.uid() and category='sale' and amount=50) <> 1 then
     raise exception 'Sale payment cash entry was not created';
@@ -315,3 +337,76 @@ begin
 end
 $body$;
 
+
+-- Removing a seller revokes access to every company-scoped record, without deleting history.
+reset role;
+update public.company_memberships
+set active=false, deleted_at=now()
+where company_id=:'company_id'::uuid
+  and user_id='22222222-2222-4222-8222-222222222222'
+  and role='seller';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+select set_config('test.company_id', :'company_id', false);
+do $body$
+declare v_msg text;
+begin
+  if public.company_role(current_setting('test.company_id')::uuid) is not null then
+    raise exception 'Removed seller still has an active company role';
+  end if;
+  if (select count(*) from public.products where company_id=current_setting('test.company_id')::uuid) <> 0 then
+    raise exception 'Removed seller can still read company products';
+  end if;
+  if (select count(*) from public.company_sales where company_id=current_setting('test.company_id')::uuid) <> 0 then
+    raise exception 'Removed seller can still read company sales';
+  end if;
+  if (select count(*) from public.invoices where company_id=current_setting('test.company_id')::uuid) <> 0 then
+    raise exception 'Removed seller can still read company invoices or quotes';
+  end if;
+  if (select count(*) from public.stock_movements where company_id=current_setting('test.company_id')::uuid) <> 0 then
+    raise exception 'Removed seller can still read company stock movements';
+  end if;
+  if (select count(*) from public.cash_transactions where company_id=current_setting('test.company_id')::uuid) <> 0 then
+    raise exception 'Removed seller can still read company cash transactions';
+  end if;
+  if (select count(*) from public.generated_files where company_id=current_setting('test.company_id')::uuid) <> 0 then
+    raise exception 'Removed seller can still read company generated files';
+  end if;
+  if (select count(*) from public.notifications where kind='sale') <> 0 then
+    raise exception 'Removed seller can still read company sale notifications';
+  end if;
+  begin
+    perform public.record_company_sale(
+      current_setting('test.company_id')::uuid,
+      '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
+      'removed-seller-sale-01'
+    );
+    raise exception 'TEST_EXPECTED_REMOVED_SELLER_DENIAL_NOT_RAISED';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg = 'TEST_EXPECTED_REMOVED_SELLER_DENIAL_NOT_RAISED' or v_msg <> 'Accès à cet espace refusé' then
+      raise exception 'Unexpected removed seller access result: %',v_msg;
+    end if;
+  end;
+end
+$body$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $body$
+begin
+  if (select count(*) from public.company_sales) <> 2 then
+    raise exception 'Owner lost historical sales after seller removal';
+  end if;
+  if (select count(*) from public.invoices where document_type='quote') <> 1 then
+    raise exception 'Owner lost historical quotes after seller removal';
+  end if;
+  if (select count(*) from public.generated_files where company_id=current_setting('test.company_id')::uuid) <> 1 then
+    raise exception 'Owner lost historical generated files after seller removal';
+  end if;
+end
+$body$;
+reset role;
+select 'PASS: seller onboarding policies, product creation, quotes, and full RLS revocation while retaining owner history' as seller_revocation_result;
