@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download } from "lucide-react";
+import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download, FileText } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 import { notifyUser } from "@/lib/notifications";
 
 type Company = { id: string; name: string; owner_id: string };
 type Product = { id: string; name: string; sku: string | null; quantity: number; sale_price: number; unit: string; image_url?: string | null };
 type Sale = { id: string; sale_number: string; seller_id: string; total: number; status: string; created_at: string; invoice_id?: string | null };
+type Quote = { id: string; invoice_number: string; total: number; status: string; issue_date: string };
 type Membership = { user_id: string; role: "owner" | "director" | "seller"; active: boolean };
 type SellerMember = { id: string; name: string; role: "owner" | "director" | "seller"; active: boolean; phone: string | null; login_email: string | null; created_at: string; deleted_at: string | null };
 type SellerCredentials = { email: string; password: string };
@@ -23,6 +24,7 @@ export default function CompanySalesPage() {
   const [role, setRole] = useState<Membership["role"] | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
   const [members, setMembers] = useState<SellerMember[]>([]);
   const [memberName, setMemberName] = useState("");
   const [memberPhone, setMemberPhone] = useState("");
@@ -53,14 +55,14 @@ export default function CompanySalesPage() {
     const { data: membership, error: membershipError } = await db
       .from("company_memberships").select("company_id,role,active").eq("user_id", uid).eq("active", true).limit(1).maybeSingle();
     if (membershipError) throw membershipError;
-    if (!membership) { setCompany(null); setRole(null); setProducts([]); setSales([]); setMembers([]); return; }
-    const [{ data: c, error: ce }, { data: p, error: pe }, { data: s, error: se }, { data: m, error: me }] = await Promise.all([
+    if (!membership) { setCompany(null); setRole(null); setProducts([]); setSales([]); setQuotes([]); setMembers([]); return; }
+    const [{ data: c, error: ce }, { data: p, error: pe }, { data: s, error: se }, { data: q, error: qe }] = await Promise.all([
       db.from("companies").select("id,name,owner_id").eq("id", membership.company_id).single(),
       db.from("products").select("id,name,sku,quantity,sale_price,unit,image_url").eq("company_id", membership.company_id).eq("active", true).order("name"),
       db.from("company_sales").select("id,sale_number,seller_id,total,status,created_at,invoice_id").eq("company_id", membership.company_id).order("created_at", { ascending: false }).limit(100),
-      Promise.resolve({ data: [], error: null })
+      db.from("invoices").select("id,invoice_number,total,status,issue_date").eq("company_id", membership.company_id).eq("document_type", "quote").order("created_at", { ascending: false }).limit(100)
     ]);
-    if (ce || pe || se || me) throw ce || pe || se || me;
+    if (ce || pe || se || qe) throw ce || pe || se || qe;
     setCompany(c as Company);
     setRole(membership.role);
     const productsWithImages = await Promise.all(((p ?? []) as Product[]).map(async product => {
@@ -70,6 +72,7 @@ export default function CompanySalesPage() {
     }));
     setProducts(productsWithImages);
     setSales((s ?? []) as Sale[]);
+    setQuotes((q ?? []) as Quote[]);
     if (membership.role === "owner") {
       const { data: memberData, error: memberError } = await db.functions.invoke("seller-admin", { body: { action: "list", company_id: membership.company_id } });
       if (memberError) throw memberError;
@@ -218,6 +221,23 @@ export default function CompanySalesPage() {
     } finally { setBusy(false); }
   }
 
+  async function createQuote() {
+    if (!db || !company || !cart.length) return;
+    setBusy(true); setMessage("");
+    const { data, error } = await db.rpc("record_company_quote", {
+      p_company_id: company.id, p_items: cart,
+      p_customer_name: customerName.trim() || null,
+      p_customer_phone: customerPhone.trim() || null
+    });
+    if (error) setMessage(error.message);
+    else {
+      const result = data as { quote_number?: string; total?: number };
+      setMessage("Devis enregistré : " + (result.quote_number ?? "") + " — " + money(Number(result.total)));
+      setCart([]); setSaleRequestKey(null); await refresh();
+    }
+    setBusy(false);
+  }
+
   async function confirmSale() {
     if (!db || !company || !cart.length) return;
     setBusy(true); setMessage("");
@@ -321,7 +341,11 @@ export default function CompanySalesPage() {
             {cart.map((line, index) => { const p = products.find(x => x.id === line.product_id); return <div className="doc-row" key={index}><div className="doc-info"><strong>{p?.name ?? "Produit"}</strong><span>{line.quantity} × {money(Number(p?.sale_price ?? 0))}</span></div><strong>{money(line.quantity * Number(p?.sale_price ?? 0))}</strong><button className="studio-secondary" onClick={() => { setCart(old => old.filter((_, i) => i !== index)); setSaleRequestKey(null); }}>Retirer</button></div>; })}
             {cart.length === 0 && <p className="empty">Ajoutez un produit pour préparer une vente.</p>}
           </div>
-          <div className="section-head"><strong>Total : {money(cartTotal)}</strong><button className="studio-primary" disabled={busy || cart.length === 0} onClick={() => void confirmSale()}>{busy ? "Confirmation…" : "Confirmer la vente"}</button></div>
+          <div className="section-head"><strong>Total : {money(cartTotal)}</strong><div className="button-row"><button className="studio-secondary" disabled={busy || cart.length === 0} onClick={() => void createQuote()}>Créer un devis</button><button className="studio-primary" disabled={busy || cart.length === 0} onClick={() => void confirmSale()}>{busy ? "Confirmation…" : "Confirmer la vente"}</button></div></div>
+        </section>
+        <section className="studio-card">
+          <div className="studio-card-title"><div><h2>Devis de la boutique</h2><p>Les vendeurs consultent leurs devis ; le propriétaire dispose de la vue globale.</p></div><FileText /></div>
+          <div className="docs-panel">{quotes.map(q => <div className="doc-row" key={q.id}><div className="doc-info"><strong>{q.invoice_number}</strong><span>{new Date(q.issue_date).toLocaleDateString("fr-FR")} · Devis</span></div><strong>{money(Number(q.total))}</strong><span className="status">{q.status === "draft" ? "Brouillon" : q.status}</span></div>)}{quotes.length === 0 && <p className="empty">Aucun devis enregistré.</p>}</div>
         </section>
         <section className="studio-card">
           <div className="studio-card-title"><div><h2>Historique des ventes</h2><p>Un vendeur ne voit que ses ventes ; les responsables voient toute l’entreprise.</p></div><RefreshCw /></div>
