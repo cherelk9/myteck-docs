@@ -67,6 +67,6 @@ test("personal invoice PDFs display XAF item rows in the same clean table", () =
   ]).toString("ascii");
   assert.match(output, /Installation et configuration/);
   assert.match(output, /15 000/);
-  assert.match(output, /Montant regle/);
+  assert.match(output, /MONTANT REGLE/);
   assert.match(output, /DETAIL DES ARTICLES/);
 });
