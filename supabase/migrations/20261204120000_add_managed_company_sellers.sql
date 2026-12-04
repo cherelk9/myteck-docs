@@ -214,6 +214,7 @@ using (
 -- Les encaissements de vente sont identifiés par entreprise pour appliquer la même révocation.
 alter table public.cash_transactions
   add column if not exists company_id uuid references public.companies(id) on delete restrict;
+alter table public.cash_transactions enable row level security;
 create index if not exists cash_transactions_company_date_idx
   on public.cash_transactions(company_id, transaction_date desc) where company_id is not null;
 
