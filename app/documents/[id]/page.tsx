@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
 import {useParams,useRouter} from "next/navigation";
 import {ArrowLeft,Download,Save,LoaderCircle,FileText,FileSpreadsheet,Plus,CheckCircle2} from "lucide-react";
 import {getSupabase} from "@/lib/supabase";
@@ -20,7 +20,7 @@ const value=expression();skip();if(i!==arithmetic.length||!Number.isFinite(value
 export default function DocumentEditor(){
  const params=useParams<{id:string}>(),router=useRouter(),supabase=getSupabase();
  const [doc,setDoc]=useState<Doc|null>(null),[title,setTitle]=useState(""),[body,setBody]=useState(""),[cells,setCells]=useState<Sheet>({}),[rows,setRows]=useState(20),[cols,setCols]=useState(8),[busy,setBusy]=useState(true),[saving,setSaving]=useState(false);
- const setMessage=(message:string)=>notifyUser(message);
+ const setMessage=useCallback((message:string)=>notifyUser(message),[]);
  useEffect(()=>{
   let active=true;
   async function load(){
