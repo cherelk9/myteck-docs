@@ -1,23 +1,134 @@
 "use client";
-import {useEffect,useState} from "react";
-import {Download,FileCheck2,X} from "lucide-react";
-import {getSupabase} from "@/lib/supabase";
 
-type ToastData={id:string;fileName:string;title?:string;message?:string};
-export default function GeneratedFileToast(){
- const [item,setItem]=useState<ToastData|null>(null),[leaving,setLeaving]=useState(false),[busy,setBusy]=useState(false);
- useEffect(()=>{
-  let timer:ReturnType<typeof setTimeout>|undefined,fade:ReturnType<typeof setTimeout>|undefined;
-  const receive=(event:Event)=>{const detail=(event as CustomEvent<ToastData>).detail;if(!detail?.id)return;if(timer)clearTimeout(timer);if(fade)clearTimeout(fade);setItem(detail);setLeaving(false);fade=setTimeout(()=>setLeaving(true),4500);timer=setTimeout(()=>setItem(null),5200);};
-  window.addEventListener("myteck:file-ready",receive);
-  return()=>{window.removeEventListener("myteck:file-ready",receive);if(timer)clearTimeout(timer);if(fade)clearTimeout(fade);};
- },[]);
- async function download(){if(!item)return;const db=getSupabase();if(!db)return;setBusy(true);try{const {data:auth}=await db.auth.getUser();if(!auth.user)throw new Error("Connexion requise.");const {data:file,error}=await db.from("generated_files").select("file_name,storage_bucket,storage_path,expires_at").eq("id",item.id).eq("user_id",auth.user.id).single();if(error||!file)throw new Error("Fichier introuvable ou accès refusé.");if(new Date(file.expires_at).getTime()<Date.now())throw new Error("Ce fichier a expiré.");const {data:signed,error:signedError}=await db.storage.from(file.storage_bucket).createSignedUrl(file.storage_path,60,{download:file.file_name});if(signedError||!signed?.signedUrl)throw new Error("Téléchargement momentanément indisponible.");const a=document.createElement("a");a.href=signed.signedUrl;a.download=file.file_name;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();}catch(error){window.alert(error instanceof Error?error.message:"Impossible de télécharger le fichier.");}finally{setBusy(false);}}
- if(!item)return null;
- return <aside className={"myteck-file-toast"+(leaving?" is-leaving":"")} role="status" aria-live="polite">
-  <span className="myteck-file-toast-icon"><FileCheck2 size={21}/></span>
-  <span className="myteck-file-toast-copy"><strong>{item.title||"Document prêt"}</strong><small>{item.message||item.fileName}</small></span>
-  <button type="button" className="myteck-file-toast-download" onClick={()=>void download()} disabled={busy}><Download size={15}/>{busy?"…":"Télécharger"}</button>
-  <button type="button" className="myteck-file-toast-close" aria-label="Fermer" onClick={()=>{setLeaving(true);setTimeout(()=>setItem(null),250);}}><X size={15}/></button>
- </aside>;
+import { useEffect, useRef, useState } from "react";
+import { Check, Download, FileCheck2, X } from "lucide-react";
+import { getSupabase } from "@/lib/supabase";
+
+type ToastData = { id: string; fileName: string; title?: string; message?: string };
+
+type AudioContextWindow = Window & { webkitAudioContext?: typeof AudioContext };
+
+export default function GeneratedFileToast() {
+  const [item, setItem] = useState<ToastData | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+  const audioReadyRef = useRef(false);
+
+  useEffect(() => {
+    const unlockAudio = () => {
+      if (audioReadyRef.current) return;
+      const AudioContextConstructor = window.AudioContext || (window as AudioContextWindow).webkitAudioContext;
+      if (!AudioContextConstructor) return;
+      try {
+        audioRef.current = new AudioContextConstructor();
+        void audioRef.current.resume().then(() => { audioReadyRef.current = true; }).catch(() => {});
+      } catch {
+        // Le son reste facultatif si le navigateur ne prend pas Web Audio en charge.
+      }
+    };
+
+    const playNotificationSound = () => {
+      const context = audioRef.current;
+      if (!context || context.state !== "running") return;
+      try {
+        const now = context.currentTime;
+        [880, 1174.66].forEach((frequency, index) => {
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.setValueAtTime(frequency, now + index * 0.095);
+          gain.gain.setValueAtTime(0.0001, now + index * 0.095);
+          gain.gain.exponentialRampToValueAtTime(0.075, now + index * 0.095 + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.095 + 0.16);
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+          oscillator.start(now + index * 0.095);
+          oscillator.stop(now + index * 0.095 + 0.17);
+        });
+      } catch {
+        // Une notification visuelle reste disponible même si le son est bloqué.
+      }
+    };
+
+    const receive = (event: Event) => {
+      const detail = (event as CustomEvent<ToastData>).detail;
+      if (!detail?.id) return;
+      if (timerRef.current) clearTimeout(timerRef.current);
+      if (closeRef.current) clearTimeout(closeRef.current);
+      setItem(detail);
+      setLeaving(false);
+      playNotificationSound();
+      timerRef.current = setTimeout(() => setLeaving(true), 5600);
+      closeRef.current = setTimeout(() => setItem(null), 6200);
+    };
+
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("keydown", unlockAudio);
+    window.addEventListener("myteck:file-ready", receive);
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+      window.removeEventListener("myteck:file-ready", receive);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      if (closeRef.current) clearTimeout(closeRef.current);
+      if (audioRef.current) void audioRef.current.close();
+    };
+  }, []);
+
+  function dismiss() {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (closeRef.current) clearTimeout(closeRef.current);
+    setLeaving(true);
+    closeRef.current = setTimeout(() => setItem(null), 220);
+  }
+
+  async function download() {
+    if (!item) return;
+    const db = getSupabase();
+    if (!db) return;
+    setBusy(true);
+    try {
+      const { data: auth } = await db.auth.getUser();
+      if (!auth.user) throw new Error("Connexion requise.");
+      const { data: file, error } = await db.from("generated_files")
+        .select("file_name,storage_bucket,storage_path,expires_at")
+        .eq("id", item.id).eq("user_id", auth.user.id).single();
+      if (error || !file) throw new Error("Fichier introuvable ou accès refusé.");
+      if (new Date(file.expires_at).getTime() < Date.now()) throw new Error("Ce fichier a expiré.");
+      const { data: signed, error: signedError } = await db.storage.from(file.storage_bucket)
+        .createSignedUrl(file.storage_path, 60, { download: file.file_name });
+      if (signedError || !signed?.signedUrl) throw new Error("Téléchargement momentanément indisponible.");
+      const anchor = document.createElement("a");
+      anchor.href = signed.signedUrl;
+      anchor.download = file.file_name;
+      anchor.rel = "noopener";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Impossible de télécharger le fichier.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!item) return null;
+
+  return (
+    <aside className={"myteck-file-toast" + (leaving ? " is-leaving" : "")} role="status" aria-live="polite" aria-atomic="true">
+      <span className="myteck-file-toast-icon" aria-hidden="true"><FileCheck2 size={21} /></span>
+      <span className="myteck-file-toast-copy">
+        <strong>{item.title || "Document prêt"}</strong>
+        <small>{item.message || item.fileName}</small>
+        <span className="myteck-file-toast-brand"><span /> MYTECK DOCS · CENTRE DOCUMENTAIRE</span>
+      </span>
+      <button type="button" className="myteck-file-toast-download" onClick={() => void download()} disabled={busy} aria-label="Télécharger le fichier" title="Télécharger">
+        {busy ? <Check size={19} className="myteck-file-toast-download-check" /> : <Download size={20} />}
+      </button>
+      <button type="button" className="myteck-file-toast-close" aria-label="Fermer la notification" onClick={dismiss}><X size={17} /></button>
+    </aside>
+  );
 }
