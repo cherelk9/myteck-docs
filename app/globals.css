@@ -246,8 +246,6 @@
 
 /* Correctifs structurels Gestion — en-tête, onglets et CTA PWA sur mobile */
 .gestion-header{min-width:0;gap:18px}
-.gestion-header-nav{display:flex;align-items:center;justify-content:flex-start;gap:clamp(10px,1.5vw,20px);min-width:0;flex:1 1 auto}
-.gestion-header-nav .studio-back{white-space:nowrap;min-width:0}
 .gestion-header>.brand{flex:0 0 auto}
 .gestion-header>.studio-pill{flex:0 0 auto}
 .studio-tabs{min-width:0;max-width:100%}
@@ -260,9 +258,6 @@
  .gestion-header{height:auto;min-height:0;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
  .gestion-header>.brand{order:1;margin-left:auto}
  .gestion-header>.studio-pill{display:none}
- .gestion-header-nav{order:2;flex:1 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
- .gestion-header-nav .studio-back{justify-content:center;min-height:42px;padding:8px 6px;border:1px solid #e5eaf2;border-radius:10px;background:#f8faff;font-size:11px;white-space:normal;text-align:center;line-height:1.25}
- .gestion-header-nav .studio-back svg{flex:0 0 auto;width:15px;height:15px}
  .studio-wrap{padding-top:25px;padding-bottom:34px}
  .studio-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:visible;flex-wrap:initial;padding:0;margin-bottom:16px}
  .studio-tabs button{width:100%;min-height:44px;justify-content:center;white-space:normal;overflow-wrap:anywhere;padding:10px 7px;font-size:12px;flex:initial}
@@ -275,17 +270,13 @@
  body:has(.gestion-header) .pwa-state{bottom:calc(12px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
 }
 @media(max-width:380px){
- .gestion-header-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
- .gestion-header-nav .studio-back{justify-content:center;padding:9px 7px}
- .gestion-header-nav .studio-back:nth-child(3){grid-column:1/-1}
  .studio-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
  .studio-tabs button{font-size:11px}
 }
 @media(hover:none){
- .gestion-header-nav .studio-back:hover{background:#f8faff}
 }
 @media(prefers-reduced-motion:reduce){
- .gestion-header-nav .studio-back,.studio-tabs button{scroll-behavior:auto;transition:none}
+ .studio-tabs button{scroll-behavior:auto;transition:none}
 }
 
 
