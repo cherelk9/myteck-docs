@@ -7,7 +7,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Package, ShoppingCart, TrendingUp } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 
-type Product={id:string;name:string;sku:string|null;category:string|null;unit:string;quantity:number;min_quantity:number;purchase_price:number;sale_price:number;image_url:string|null;company_id:string|null;created_at:string};
+type Product={id:string;name:string;brand:string|null;sku:string|null;category:string|null;unit:string;quantity:number;min_quantity:number;purchase_price:number;sale_price:number;image_url:string|null;company_id:string|null;created_at:string};
 const money=(n:number)=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Number(n)||0)+" FCFA";
 
 export default function ProductDetailsPage(){
@@ -21,7 +21,7 @@ export default function ProductDetailsPage(){
     if(!db||!params.id)return;
     const {data:userData}=await db.auth.getUser();
     if(!userData.user){setMessage("Connectez-vous pour consulter ce produit.");setLoading(false);return;}
-    const {data,error}=await db.from("products").select("id,name,sku,category,unit,quantity,min_quantity,purchase_price,sale_price,image_url,company_id,created_at").eq("id",params.id).eq("user_id",userData.user.id).single();
+    const {data,error}=await db.from("products").select("id,name,brand,sku,category,unit,quantity,min_quantity,purchase_price,sale_price,image_url,company_id,created_at").eq("id",params.id).eq("user_id",userData.user.id).single();
     if(error||!data){setMessage("Produit introuvable ou accès refusé.");setLoading(false);return;}
     let imageUrl:string|null=null;
     if(data.image_url){const bucket=data.company_id?"company-product-images":"product-images";const signed=await db.storage.from(bucket).createSignedUrl(data.image_url,3600);imageUrl=signed.data?.signedUrl??null;}
@@ -49,7 +49,7 @@ export default function ProductDetailsPage(){
       <div className="studio-card-title"><div><h1>{product.name}</h1><p>Fiche détaillée du produit et état du stock.</p></div><Package size={24}/></div>
       {product.image_url?<Image src={product.image_url} alt={product.name} width={900} height={700} unoptimized style={{display:"block",width:"100%",maxWidth:520,height:"auto",maxHeight:420,objectFit:"contain",borderRadius:18,margin:"18px auto",background:"var(--surface-muted,#f3f4f6)"}}/>:<div className="file-icon" style={{height:180,display:"grid",placeItems:"center"}}><Package size={44}/></div>}
       <div className="cv-fields">
-        <div><small>Référence</small><strong>{product.sku||"Non renseignée"}</strong></div>
+        <div><small>Marque</small><strong>{product.brand||"Non renseignée"}</strong></div><div><small>Référence</small><strong>{product.sku||"Non renseignée"}</strong></div>
         <div><small>Catégorie</small><strong>{product.category||"Non renseignée"}</strong></div>
         <div><small>Quantité en stock</small><strong>{product.quantity} {product.unit}</strong></div>
         <div><small>Seuil d’alerte</small><strong>{product.min_quantity} {product.unit}</strong></div>
