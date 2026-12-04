@@ -104,7 +104,7 @@ export default function GestionPage(){
       const ids=reminders.map((reminder)=>reminder.debt_id);
       const {data:records}=await supabase.from("customer_debts").select("id,customer_name,customer_phone,total_amount,paid_amount,due_date,status").eq("user_id",userId).in("id",ids);
       const debtRecords=(records??[]) as ReminderDebt[];
-      const byId=new Map<string,ReminderDebt>(debtRecords.map((debt)=>[debt.id,debt]));
+      const byId=new Map<string,ReminderDebt>(debtRecords.map((debt):[string,ReminderDebt]=>[debt.id,debt]));
       for(const reminder of reminders){
         const claim=await supabase.from("debt_reminders").update({status:"notified",notified_at:now}).eq("id",reminder.id).eq("user_id",userId).eq("status","pending").select("id").maybeSingle();
         if(!claim.data)continue;
