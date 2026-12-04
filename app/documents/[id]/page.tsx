@@ -40,8 +40,7 @@ export default function DocumentEditor(){
   const objectUrl=URL.createObjectURL(blob),a=document.createElement("a");a.href=objectUrl;a.download=fileName;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
  }
  async function exportCsv(){
-  try{const lines=Array.from({length:rows},(_,r)=>Array.from({length:cols},(_,c)=>{const key=letters(c+1)+(r+1);const value=computed[key]??"";return '"'+String(value).replace(/"/g,'""')+'"';}).join(";"));const blob=new Blob(["\uFEFF"+lines.join("
-")],{type:"text/csv;charset=utf-8"});await saveGeneratedBlob(blob,(title||"tableur")+".csv","text/csv;charset=utf-8");setMessage("Tableur exporté et ajouté au centre de notifications.");}catch(error){setMessage(error instanceof Error?error.message:"Export impossible.");}
+  try{const lines=Array.from({length:rows},(_,r)=>Array.from({length:cols},(_,c)=>{const key=letters(c+1)+(r+1);const value=computed[key]??"";return '"'+String(value).replace(/"/g,'""')+'"';}).join(";"));const blob=new Blob(["\uFEFF"+lines.join("\n")],{type:"text/csv;charset=utf-8"});await saveGeneratedBlob(blob,(title||"tableur")+".csv","text/csv;charset=utf-8");setMessage("Tableur exporté et ajouté au centre de notifications.");}catch(error){setMessage(error instanceof Error?error.message:"Export impossible.");}
  }
  async function exportPdf(){
   if(!supabase)return;setSaving(true);setMessage("");
