@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, Users, Package, FileText, Wallet, BellRing, Plus, LoaderCircle, Printer, TrendingUp, TrendingDown, AlertTriangle, Phone, CheckCircle2 } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 
@@ -300,7 +301,7 @@ export default function GestionPage(){
           <label>Référence (facultatif)<input value={stockRef} onChange={e=>setStockRef(e.target.value)} placeholder="Bon, reçu…"/></label>
           <div className="wide"><button className="studio-secondary" disabled={busy||products.length===0}><Plus size={16}/> Enregistrer le mouvement et la caisse</button></div>
         </form>
-        <div className="docs-panel">{products.map(p=><div className="doc-row" key={p.id}>{p.image_url?<img src={p.image_url} alt={p.name} width="56" height="56" style={{width:56,height:56,objectFit:"cover",borderRadius:12}}/>:<div className="file-icon"><Package size={18}/></div>}<div className="doc-info"><Link href={"/gestion/produits/"+p.id}><strong>{p.name}</strong></Link><span>{p.sku??"Sans référence"} · Achat {money(Number(p.purchase_price))} · Vente {money(Number(p.sale_price))}</span></div><strong>{p.quantity} {p.unit}</strong>{Number(p.quantity)<=Number(p.min_quantity)&&<span className="status">Stock bas</span>}<button type="button" className="studio-secondary" disabled={busy||Number(p.quantity)<=0} onClick={()=>void sellProduct(p)}>Vendu</button></div>)}{products.length===0&&<p className="empty">Aucun produit enregistré.</p>}</div>
+        <div className="docs-panel">{products.map(p=><div className="doc-row" key={p.id}>{p.image_url?<Image src={p.image_url} alt={p.name} width={56} height={56} unoptimized style={{width:56,height:56,objectFit:"cover",borderRadius:12}}/>:<div className="file-icon"><Package size={18}/></div>}<div className="doc-info"><Link href={"/gestion/produits/"+p.id}><strong>{p.name}</strong></Link><span>{p.sku??"Sans référence"} · Achat {money(Number(p.purchase_price))} · Vente {money(Number(p.sale_price))}</span></div><strong>{p.quantity} {p.unit}</strong>{Number(p.quantity)<=Number(p.min_quantity)&&<span className="status">Stock bas</span>}<button type="button" className="studio-secondary" disabled={busy||Number(p.quantity)<=0} onClick={()=>void sellProduct(p)}>Vendu</button></div>)}{products.length===0&&<p className="empty">Aucun produit enregistré.</p>}</div>
       </section>}
       {tab==="invoices"&&<section className="studio-card">
         <div className="studio-card-title"><div><h2>Devis, factures et règlements</h2><p>Enregistrez les documents et saisissez les règlements reçus manuellement.</p></div><FileText/></div>
