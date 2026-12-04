@@ -18,7 +18,7 @@ export default function ProductDetailsPage(){
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [message,setMessageState]=useState("");
-  const setMessage=(value:string)=>{setMessageState(value);notifyUser(value);};
+  const setMessage=useCallback((value:string)=>{setMessageState(value);notifyUser(value);},[]);
   const load=useCallback(async()=>{
     if(!db||!params.id)return;
     const {data:userData}=await db.auth.getUser();
