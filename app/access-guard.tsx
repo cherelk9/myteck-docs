@@ -19,15 +19,20 @@ export default function AccessGuard({ children }: { children: React.ReactNode })
       if (checking || !alive) return;
       checking = true;
       try {
-        const { data: auth } = await db.auth.getUser();
-        const user = auth.user;
-        if (!user || user.app_metadata?.account_type !== "company_seller") { setRestricted(false); return; }
+        const { data: sessionData } = await db.auth.getSession();
+        const user = sessionData.session?.user;
+        if (!user || user.app_metadata?.account_type !== "company_seller") {
+          if (alive) setRestricted(false);
+          return;
+        }
 
         const { data: membership, error } = await db.from("company_memberships")
           .select("role,active").eq("user_id", user.id).eq("active", true).limit(1).maybeSingle();
-        if (!alive || error) return;
+        if (!alive) return;
 
-        if (!membership || membership.role !== "seller") {
+        // Fail closed: a seller must not fall through to an owner route if the
+        // membership lookup fails or the shop access has been revoked.
+        if (error || !membership || membership.role !== "seller") {
           setRestricted(true);
           await db.auth.signOut();
           if (alive) router.replace("/");
