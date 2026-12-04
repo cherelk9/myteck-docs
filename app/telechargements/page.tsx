@@ -17,7 +17,7 @@ export default function DownloadsPage() {
   const [notices, setNotices] = useState<FileNotice[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
-  const setMessage = (message: string) => notifyUser(message);
+  const setMessage = useCallback((message: string) => notifyUser(message), []);
 
   const load = useCallback(async () => {
     if (!db) { setMessage("Connexion indisponible."); setLoading(false); return; }
