@@ -36,3 +36,12 @@ test("uses A5 MyTeck branding and encodes invoice verification token as Code 39"
   assert.match(text, / re f/);
   assert.ok(!text.includes(token), "the full verification token is represented by the barcode, not printed as plain text");
 });
+
+test("encodes a scan-ready MyTeck verification URL", () => {
+  const token = "123e4567-e89b-42d3-a456-426614174000";
+  const verificationUrl = "myteck-docs.vercel.app/v/" + token;
+  const text = makeInvoicePdf(["FACTURE FAC-003", "Lien de verification : " + verificationUrl]).toString("ascii");
+  assert.match(text, /SCANNER POUR VERIFIER LA FACTURE/);
+  assert.match(text, / re f/);
+  assert.ok(!text.includes(verificationUrl));
+});
