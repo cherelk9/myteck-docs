@@ -23,6 +23,7 @@ export default function GestionPage(){
   const db=getSupabase();
   const [tab,setTab]=useState<Tab>("overview");
   const [gestionMenuOpen,setGestionMenuOpen]=useState(false);
+  useEffect(()=>{if(!gestionMenuOpen)return;const handleKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setGestionMenuOpen(false);};window.addEventListener("keydown",handleKeyDown);return()=>window.removeEventListener("keydown",handleKeyDown);},[gestionMenuOpen]);
   const [userId,setUserId]=useState("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
