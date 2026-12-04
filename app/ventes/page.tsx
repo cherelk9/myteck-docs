@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Building2, Package, ShoppingCart, Users, RefreshCw, Plus, LoaderCircle, ShieldCheck, Download } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { notifyUser } from "@/lib/notifications";
 
 type Company = { id: string; name: string; owner_id: string };
 type Product = { id: string; name: string; sku: string | null; quantity: number; sale_price: number; unit: string; image_url?: string | null };
@@ -23,7 +24,7 @@ export default function CompanySalesPage() {
   const [members, setMembers] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const setMessage = (message: string) => notifyUser(message);
   const [companyName, setCompanyName] = useState("");
   const [memberId, setMemberId] = useState("");
   const [memberRole, setMemberRole] = useState<"seller" | "director">("seller");
@@ -210,7 +211,6 @@ export default function CompanySalesPage() {
       <div className="eyebrow">Stock mutualisé et équipe</div>
       <h1>Ventes et stock partagé</h1>
       <p className="studio-lead">Un seul inventaire pour l’entreprise. Chaque vendeur enregistre ses ventes ; les responsables disposent d’une vue globale.</p>
-      {message && <p className="studio-message" role="status">{message}</p>}
       {!company ? <section className="studio-card">
         <div className="studio-card-title"><div><h2><Building2 size={19} /> Créer l’espace de l’entreprise</h2><p>Le créateur devient propriétaire. Ses produits et mouvements personnels existants sont rattachés au stock partagé.</p></div></div>
         <form className="cv-fields" onSubmit={createCompany}>
