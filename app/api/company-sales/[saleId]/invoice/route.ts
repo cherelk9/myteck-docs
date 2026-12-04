@@ -80,7 +80,7 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
   });
   if (uploadError) return jsonError("La facture a été créée, mais son archivage sécurisé a échoué. Réessayez.", 503);
 
-  const { error: fileError } = await db.from("generated_files").insert({
+  const { data: generatedFile, error: fileError } = await db.from("generated_files").insert({
     user_id: auth.user.id,
     company_id: sale.company_id,
     invoice_id: sale.invoice_id,
@@ -89,7 +89,7 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     storage_path: storagePath,
     mime_type: "application/pdf",
     size_bytes: pdf.byteLength
-  });
+  }).select("id").single();
   if (fileError) {
     await db.storage.from("user-documents").remove([storagePath]);
     return jsonError("La facture a été générée, mais l'enregistrement dans le centre de téléchargement a échoué.", 503);
@@ -103,7 +103,9 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${fileName.replace(/["\\\\]/g, "_")}"`,
       "Content-Length": String(pdf.byteLength),
-      "Cache-Control": "private, no-store"
+      "Cache-Control": "private, no-store",
+      "X-Generated-File-Id": generatedFile.id,
+      "X-Generated-File-Name": fileName
     }
   });
 }
