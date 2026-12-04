@@ -5,6 +5,22 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 const recentRequests = new Map();
+const DAILY_IMAGE_LIMIT = 60;
+
+export class ImageQuota {
+  constructor(ctx) { this.ctx = ctx; }
+  async fetch() {
+    const day = new Date().toISOString().slice(0, 10);
+    const allowed = await this.ctx.storage.transaction(async transaction => {
+      const key = "images:" + day;
+      const used = (await transaction.get(key)) || 0;
+      if (used >= DAILY_IMAGE_LIMIT) return false;
+      await transaction.put(key, used + 1);
+      return true;
+    });
+    return Response.json({ allowed, dailyLimit: DAILY_IMAGE_LIMIT });
+  }
+}
 
 function cors(origin) {
   return {
@@ -57,6 +73,10 @@ export default {
       const user = await authResponse.json();
       if (!user?.id) return json({ error: "Utilisateur non authentifié." }, 401, origin);
       if (!allowRequest(user.id)) return json({ error: "Limite temporaire atteinte : quatre générations ou retouches par minute. Réessayez dans un instant." }, 429, origin);
+      const quotaId = env.QUOTA.idFromName("global-image-quota");
+      const quotaResponse = await env.QUOTA.get(quotaId).fetch("https://quota.internal/consume", { method: "POST" });
+      const quota = await quotaResponse.json();
+      if (!quota.allowed) return json({ error: "Le quota gratuit quotidien de création d’images est atteint (60 opérations). Il sera renouvelé demain à 00 h UTC." }, 429, origin);
 
       const form = await request.formData();
       const prompt = String(form.get("prompt") || "").trim();
