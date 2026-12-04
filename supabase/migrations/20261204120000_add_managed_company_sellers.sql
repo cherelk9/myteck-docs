@@ -849,3 +849,31 @@ with check (
   and (storage.foldername(name))[1] = (select auth.uid())::text
   and not public.is_company_generated_file(name)
 );
+
+-- Les vendeurs peuvent consulter les PDF commerciaux mais pas effacer l'archive de la boutique.
+drop policy if exists "Users delete personal or active company generated files" on public.generated_files;
+create policy "Users delete personal or managed company generated files"
+on public.generated_files for delete to authenticated
+using (
+  (company_id is null and user_id = (select auth.uid()))
+  or (company_id is not null and public.company_role(company_id) in ('owner','director'))
+);
+
+drop policy if exists "Users delete own document files" on storage.objects;
+create policy "Users delete own document files"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'user-documents'
+  and (
+    exists (
+      select 1 from public.generated_files gf
+      where gf.storage_path = name
+        and gf.company_id is not null
+        and public.company_role(gf.company_id) in ('owner','director')
+    )
+    or (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and not public.is_company_generated_file(name)
+    )
+  )
+);
