@@ -38,10 +38,11 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
   if (sale.status !== "completed") return jsonError("Une vente annulée ne peut pas produire de facture téléchargeable.", 409);
   if (!sale.invoice_id) return jsonError("La facture de cette vente n'est pas encore disponible. Vérifiez que la migration de facturation est appliquée.", 409);
 
-  const [{ data: company }, { data: invoice, error: invoiceError }, { data: items, error: itemsError }] = await Promise.all([
+  const [{ data: company }, { data: invoice, error: invoiceError }, { data: items, error: itemsError }, { data: creator }] = await Promise.all([
     db.from("companies").select("name").eq("id", sale.company_id).single(),
     db.from("invoices").select("invoice_number,issue_date,total,currency,verification_token,status").eq("id", sale.invoice_id).single(),
-    db.from("company_sale_items").select("description,quantity,unit_price,line_total").eq("sale_id", sale.id).order("created_at")
+    db.from("company_sale_items").select("description,quantity,unit_price,line_total").eq("sale_id", sale.id).order("created_at"),
+    db.from("profiles").select("full_name").eq("id", sale.seller_id).maybeSingle()
   ]);
   if (invoiceError || itemsError || !invoice || !items) return jsonError("Impossible de lire le détail de la facture.", 500);
 
@@ -51,9 +52,10 @@ export async function GET(request: Request, context: { params: Promise<{ saleId:
     "FACTURE " + invoice.invoice_number,
     "Entreprise : " + (company?.name ?? "Entreprise"),
     "Date : " + invoice.issue_date,
+    "Heure de vente : " + new Date(sale.created_at).toLocaleString("fr-FR", { timeZone: "Africa/Douala" }),
     "Client : " + (sale.customer_name || "Non renseigne"),
     "Telephone : " + (sale.customer_phone || "Non renseigne"),
-    "Vendeur : " + sale.seller_id,
+    "Créé par : " + (creator?.full_name || "Utilisateur MyTeck Docs"),
     "Mode de paiement : " + sale.payment_method,
     "Reference paiement : " + (sale.payment_reference || "Aucune"),
     "Montant encaisse : " + sale.amount_paid + " FCFA",
