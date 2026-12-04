@@ -84,7 +84,7 @@ select (public.record_company_quote(
   '[{"product_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","quantity":1}]'::jsonb,
   'Client devis test',
   '+237600000001'
-)->>'quote_id') as quote_id \\gset
+)->>'quote_id') as quote_id \gset
 select set_config('test.quote_id', :'quote_id', false);
 
 do $$
