@@ -7,7 +7,7 @@ import { getSupabase } from "@/lib/supabase";
 
 type Tab = "overview" | "customers" | "products" | "invoices" | "debts" | "cash";
 type Customer = { id:string; name:string; phone:string|null; email:string|null };
-type Product = { id:string; name:string; sku:string|null; quantity:number; min_quantity:number; purchase_price:number; sale_price:number; unit:string };
+type Product = { id:string; name:string; sku:string|null; quantity:number; min_quantity:number; purchase_price:number; sale_price:number; unit:string; image_url:string|null; company_id:string|null };
 type Invoice = { id:string; invoice_number:string; document_type:string; status:string; total:number; paid_amount:number; due_date:string|null; issue_date:string; customer_id:string|null; notes?:string|null; customer?:Customer|null };
 type Debt = { id:string; customer_name:string; customer_phone:string|null; description:string|null; total_amount:number; paid_amount:number; due_date:string; status:string };
 type Cash = { id:string; transaction_type:string; category:string; description:string; amount:number; transaction_date:string };
@@ -38,6 +38,8 @@ export default function GestionPage(){
   const [productMin,setProductMin]=useState("2");
   const [productBuy,setProductBuy]=useState("0");
   const [productSell,setProductSell]=useState("0");
+  const [productImage,setProductImage]=useState<File|null>(null);
+  const [dailyCostOfGoods,setDailyCostOfGoods]=useState(0);
   const [stockProduct,setStockProduct]=useState("");
   const [stockType,setStockType]=useState<"purchase"|"sale">("purchase");
   const [stockQty,setStockQty]=useState("1");
@@ -65,14 +67,18 @@ export default function GestionPage(){
     if(!db)return;
     const [c,p,i,d,t]=await Promise.all([
       db.from("customers").select("id,name,phone,email").eq("user_id",uid).order("name"),
-      db.from("products").select("id,name,sku,quantity,min_quantity,purchase_price,sale_price,unit").eq("user_id",uid).eq("active",true).order("name"),
+      db.from("products").select("id,name,sku,quantity,min_quantity,purchase_price,sale_price,unit,image_url,company_id").eq("user_id",uid).eq("active",true).order("name"),
       db.from("invoices").select("id,invoice_number,document_type,status,total,paid_amount,due_date,issue_date,customer_id,notes").eq("user_id",uid).order("created_at",{ascending:false}).limit(100),
       db.from("customer_debts").select("id,customer_name,customer_phone,description,total_amount,paid_amount,due_date,status").eq("user_id",uid).neq("status","paid").neq("status","cancelled").order("due_date"),
       db.from("cash_transactions").select("id,transaction_type,category,description,amount,transaction_date").eq("user_id",uid).order("transaction_date",{ascending:false}).limit(100)
     ]);
     if(c.error||p.error||i.error||d.error||t.error){setMessage("Certaines données n’ont pas pu être chargées. Vérifiez les autorisations puis actualisez.");}
     setCustomers((c.data??[]) as Customer[]);
-    setProducts((p.data??[]) as Product[]);
+    const signedProducts=await Promise.all(((p.data??[]) as Product[]).map(async product=>{if(!product.image_url)return product;const bucket=product.company_id?"company-product-images":"product-images";const {data:signed}=await db.storage.from(bucket).createSignedUrl(product.image_url,3600);return {...product,image_url:signed?.signedUrl??null};}));
+    setProducts(signedProducts);
+    const dayStart=new Date();dayStart.setHours(0,0,0,0);
+    const {data:salesToday}=await db.from("stock_movements").select("quantity,unit_cost").eq("user_id",uid).eq("movement_type","sale").gte("occurred_at",dayStart.toISOString());
+    setDailyCostOfGoods((salesToday??[]).reduce((sum,row)=>sum+Number(row.quantity)*Number(row.unit_cost),0));
     setInvoices((i.data??[]) as Invoice[]);
     setDebts((d.data??[]) as Debt[]);
     setCash((t.data??[]) as Cash[]);
@@ -153,7 +159,8 @@ export default function GestionPage(){
     finally{setBusy(false);}
   }
   async function addCustomer(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);const {error}=await db.from("customers").insert({user_id:userId,name:customerName.trim(),phone:customerPhone.trim()||null,email:customerEmail.trim()||null});setMessage(error?.message??"Client enregistré.");if(!error){setCustomerName("");setCustomerPhone("");setCustomerEmail("");await refresh();}setBusy(false);}
-  async function addProduct(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);const {error}=await db.from("products").insert({user_id:userId,name:productName.trim(),sku:productSku.trim()||null,quantity:Number(productQty),min_quantity:Number(productMin),purchase_price:Number(productBuy),sale_price:Number(productSell)});setMessage(error?.message??"Produit enregistré.");if(!error){setProductName("");setProductSku("");await refresh();}setBusy(false);}
+  async function addProduct(e:React.FormEvent){e.preventDefault();if(!db||!userId)return;setBusy(true);let imagePath:string|null=null;if(productImage){if(!["image/jpeg","image/png","image/webp"].includes(productImage.type)||productImage.size>5*1024*1024){setMessage("Choisissez une image JPG, PNG ou WebP de 5 Mo maximum.");setBusy(false);return;}const ext=productImage.type==="image/png"?"png":productImage.type==="image/webp"?"webp":"jpg";imagePath=userId+"/"+crypto.randomUUID()+"."+ext;const uploaded=await db.storage.from("product-images").upload(imagePath,productImage,{contentType:productImage.type,upsert:false});if(uploaded.error){setMessage("Envoi de l’image impossible : "+uploaded.error.message);setBusy(false);return;}}const {error}=await db.from("products").insert({user_id:userId,name:productName.trim(),sku:productSku.trim()||null,quantity:Number(productQty),min_quantity:Number(productMin),purchase_price:Number(productBuy),sale_price:Number(productSell),image_url:imagePath});if(error&&imagePath)await db.storage.from("product-images").remove([imagePath]);setMessage(error?.message??"Produit enregistré.");if(!error){setProductName("");setProductSku("");setProductImage(null);await refresh();}setBusy(false);}
+  async function sellProduct(product:Product){if(!db||!userId)return;const raw=window.prompt("Quelle quantité de « "+product.name+" » avez-vous vendue ? Stock disponible : "+product.quantity);if(raw===null)return;const quantity=Number(raw);if(!Number.isFinite(quantity)||quantity<=0){setMessage("Saisissez une quantité valide.");return;}setBusy(true);const {data,error}=await db.rpc("record_personal_product_sale",{p_product_id:product.id,p_quantity:quantity,p_reference:null});if(error){setMessage(error.message);setBusy(false);return;}const result=data as {revenue:number;cost:number;profit:number;remaining_stock:number};setMessage("Vente enregistrée : "+money(Number(result.revenue))+" de recette. Gain brut estimé : "+money(Number(result.profit))+". Stock restant : "+result.remaining_stock+".");await refresh();setBusy(false);}
   async function moveStock(e:React.FormEvent){
     e.preventDefault();
     if(!db||!userId||!stockProduct)return;
@@ -220,6 +227,7 @@ export default function GestionPage(){
           <div className="stat"><div><div className="stat-label">Dépenses enregistrées</div><div className="stat-value">{money(totals.expense)}</div></div><TrendingDown/></div>
           <div className="stat"><div><div className="stat-label">Trésorerie nette</div><div className="stat-value">{money(totals.balance)}</div></div><Wallet/></div>
           <div className="stat"><div><div className="stat-label">Dettes à recevoir</div><div className="stat-value">{money(totals.receivable)}</div></div><BellRing/></div>
+          <div className="stat"><div><div className="stat-label">Gain brut estimé du jour</div><div className="stat-value">{money(cash.filter(x=>x.transaction_type==="income"&&x.category==="sale"&&x.transaction_date===today()).reduce((sum,x)=>sum+Number(x.amount),0)-dailyCostOfGoods)}</div></div><TrendingUp/></div>
         </div>
         <div className="studio-card">
           <div className="studio-card-title"><div><h2>Alertes et points à suivre</h2><p>Les informations qui demandent votre attention.</p></div><AlertTriangle size={22}/></div>
@@ -260,6 +268,7 @@ export default function GestionPage(){
           <label>Nom du produit<input value={productName} onChange={e=>setProductName(e.target.value)} required/></label><label>Référence / SKU<input value={productSku} onChange={e=>setProductSku(e.target.value)}/></label>
           <label>Quantité initiale<input type="number" min="0" step="0.001" value={productQty} onChange={e=>setProductQty(e.target.value)}/></label><label>Seuil d’alerte<input type="number" min="0" step="0.001" value={productMin} onChange={e=>setProductMin(e.target.value)}/></label>
           <label>Prix d’achat (FCFA)<input type="number" min="0" value={productBuy} onChange={e=>setProductBuy(e.target.value)}/></label><label>Prix de vente (FCFA)<input type="number" min="0" value={productSell} onChange={e=>setProductSell(e.target.value)}/></label>
+          <label className="wide">Photo du produit (JPG, PNG, WebP)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setProductImage(e.target.files?.[0]??null)}/><small>Image privée · 5 Mo maximum.</small></label>
           <div className="wide"><button className="studio-primary" disabled={busy}><Plus size={16}/> Ajouter le produit</button></div>
         </form>
         <form className="cv-fields" onSubmit={moveStock}>
@@ -269,7 +278,7 @@ export default function GestionPage(){
           <label>Référence (facultatif)<input value={stockRef} onChange={e=>setStockRef(e.target.value)} placeholder="Bon, reçu…"/></label>
           <div className="wide"><button className="studio-secondary" disabled={busy||products.length===0}><Plus size={16}/> Enregistrer le mouvement et la caisse</button></div>
         </form>
-        <div className="docs-panel">{products.map(p=><div className="doc-row" key={p.id}><div className="doc-info"><strong>{p.name}</strong><span>{p.sku??"Sans référence"} · Achat {money(Number(p.purchase_price))} · Vente {money(Number(p.sale_price))}</span></div><strong>{p.quantity} {p.unit}</strong>{Number(p.quantity)<=Number(p.min_quantity)&&<span className="status">Stock bas</span>}</div>)}{products.length===0&&<p className="empty">Aucun produit enregistré.</p>}</div>
+        <div className="docs-panel">{products.map(p=><div className="doc-row" key={p.id}>{p.image_url?<img src={p.image_url} alt={p.name} width="56" height="56" style={{width:56,height:56,objectFit:"cover",borderRadius:12}}/>:<div className="file-icon"><Package size={18}/></div>}<div className="doc-info"><Link href={"/gestion/produits/"+p.id}><strong>{p.name}</strong></Link><span>{p.sku??"Sans référence"} · Achat {money(Number(p.purchase_price))} · Vente {money(Number(p.sale_price))}</span></div><strong>{p.quantity} {p.unit}</strong>{Number(p.quantity)<=Number(p.min_quantity)&&<span className="status">Stock bas</span>}<button type="button" className="studio-secondary" disabled={busy||Number(p.quantity)<=0} onClick={()=>void sellProduct(p)}>Vendu</button></div>)}{products.length===0&&<p className="empty">Aucun produit enregistré.</p>}</div>
       </section>}
       {tab==="invoices"&&<section className="studio-card">
         <div className="studio-card-title"><div><h2>Devis, factures et règlements</h2><p>Enregistrez les documents et saisissez les règlements reçus manuellement.</p></div><FileText/></div>
