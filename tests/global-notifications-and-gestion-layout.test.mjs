@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [toast, gestion, css, notifications, studio, ventes, downloads, product] = await Promise.all([
+const [toast, gestion, css, notifications, studio, ventes, downloads, product, documentEditor, templates, resetPassword] = await Promise.all([
   readFile(new URL("../app/generated-file-toast.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/gestion/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
@@ -10,7 +10,10 @@ const [toast, gestion, css, notifications, studio, ventes, downloads, product] =
   readFile(new URL("../app/studio/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/ventes/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/telechargements/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/gestion/produits/[id]/page.tsx", import.meta.url), "utf8")
+  readFile(new URL("../app/gestion/produits/[id]/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/documents/[id]/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/modeles/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/auth/reset-password/page.tsx", import.meta.url), "utf8")
 ]);
 
 test("the root notification component handles the shared event and file-ready event", () => {
@@ -40,7 +43,7 @@ test("date fields use shrinkable grid tracks and never exceed their form width",
 });
 
 test("all application modules use the shared notification dispatcher without duplicate local banners", () => {
-  for (const source of [gestion, studio, ventes, downloads, product]) {
+  for (const source of [gestion, studio, ventes, downloads, product, documentEditor, templates, resetPassword]) {
     assert.match(source, /notifyUser/);
   }
   assert.doesNotMatch(studio, /className="studio-message"/);
@@ -55,4 +58,11 @@ test("the shared dispatcher classifies errors and emits a single typed event", (
   assert.match(notifications, /inferNotificationKind/);
   assert.match(notifications, /"error"/);
   assert.match(notifications, /"success"/);
+});
+
+test("document, template and password-reset pages do not render duplicate local notification banners", () => {
+  assert.doesNotMatch(documentEditor, /className="editor-message"/);
+  assert.doesNotMatch(documentEditor, /className="saved-label"/);
+  assert.doesNotMatch(templates, /className="studio-message"/);
+  assert.doesNotMatch(resetPassword, /role="status"/);
 });
