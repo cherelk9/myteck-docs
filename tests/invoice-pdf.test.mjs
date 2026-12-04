@@ -26,3 +26,13 @@ test("escapes PDF delimiters and strips unsupported glyphs", () => {
   const text = makeInvoicePdf(["Client (A) \\ Test — Yaoundé"]).toString("ascii");
   assert.ok(text.includes("Client \\(A\\) \\\\ Test ? Yaounde"));
 });
+
+test("uses A5 MyTeck branding and encodes invoice verification token as Code 39", () => {
+  const token = "123e4567-e89b-42d3-a456-426614174000";
+  const text = makeInvoicePdf(["FACTURE FAC-002", "TOTAL : 25000 FCFA", "Code de verification : " + token]).toString("ascii");
+  assert.match(text, /\/MediaBox \[0 0 420 595\]/);
+  assert.match(text, /\(MYTECK\) Tj/);
+  assert.match(text, /SCANNER POUR VERIFIER LA FACTURE/);
+  assert.match(text, / re f/);
+  assert.ok(!text.includes(token), "the full verification token is represented by the barcode, not printed as plain text");
+});
