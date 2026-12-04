@@ -71,10 +71,11 @@ test("password recovery no longer renders a competing inline notification", () =
 
 test("Gestion mobile header stays inside its own responsive row", () => {
   assert.match(gestion, /className="studio-header gestion-header"/);
-  assert.match(gestion, /className="gestion-header-nav"/);
+  assert.match(gestion, /className="gestion-header-start"/);
+  assert.match(gestion, /className="gestion-menu-trigger"/);
   assert.match(css, /\.gestion-header\{[^}]*gap:/);
-  assert.match(css, /\.gestion-header-nav\{[^}]*min-width:0/);
   assert.match(css, /@media\(max-width:700px\)\{[\s\S]*?\.gestion-header\{height:auto/);
+  assert.match(css, /\.gestion-header-start\{display:flex/);
 });
 
 test("Gestion tabs wrap into a complete grid on mobile instead of clipping the last tab", () => {
@@ -85,4 +86,22 @@ test("Gestion tabs wrap into a complete grid on mobile instead of clipping the l
 test("the PWA install action no longer overlays Gestion form fields on mobile", () => {
   assert.match(css, /body:has\(\.gestion-header\) \.pwa-install\{position:static/);
   assert.match(css, /body:has\(\.gestion-header\) \.pwa-state/);
+});
+
+
+test("Gestion navigation keeps shared sales and downloads inside an exclusive left drawer", () => {
+  assert.match(gestion, /gestion-menu-trigger/);
+  assert.match(gestion, /gestionMenuOpen&&<div className="gestion-drawer-layer"/);
+  assert.match(gestion, /id="gestion-side-menu"/);
+  assert.match(gestion, /href="\/ventes" onClick=\{\(\)=>setGestionMenuOpen\(false\)\}/);
+  assert.match(gestion, /href="\/telechargements" onClick=\{\(\)=>setGestionMenuOpen\(false\)\}/);
+  assert.doesNotMatch(gestion, /gestion-header-nav/);
+  assert.match(css, /\.gestion-drawer\{[^}]*inset:0 auto 0 0/);
+  assert.match(css, /@keyframes gestionDrawerIn\{from\{transform:translateX\(-100%\)\}/);
+  assert.match(css, /\.gestion-drawer-layer\{position:fixed/);
+  assert.match(gestion, /document\.body\.style\.overflow="hidden"/);
+  assert.match(gestion, /event\.key!=="Tab"/);
+  assert.match(gestion, /previousFocus\?\.focus\(\)/);
+  assert.doesNotMatch(ventes, /gestion-drawer/);
+  assert.doesNotMatch(downloads, /gestion-drawer/);
 });
