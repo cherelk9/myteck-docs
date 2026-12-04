@@ -72,12 +72,6 @@ export default {
       if (!authResponse.ok) return json({ error: "Session MyTeck Docs invalide. Reconnectez-vous." }, 401, origin);
       const user = await authResponse.json();
       if (!user?.id) return json({ error: "Utilisateur non authentifié." }, 401, origin);
-      if (!allowRequest(user.id)) return json({ error: "Limite temporaire atteinte : quatre générations ou retouches par minute. Réessayez dans un instant." }, 429, origin);
-      const quotaId = env.QUOTA.idFromName("global-image-quota");
-      const quotaResponse = await env.QUOTA.get(quotaId).fetch("https://quota.internal/consume", { method: "POST" });
-      const quota = await quotaResponse.json();
-      if (!quota.allowed) return json({ error: "Le quota gratuit quotidien de création d’images est atteint (60 opérations). Il sera renouvelé demain à 00 h UTC." }, 429, origin);
-
       const form = await request.formData();
       const prompt = String(form.get("prompt") || "").trim();
       const action = String(form.get("action") || "generate");
@@ -89,6 +83,11 @@ export default {
         if (!["image/jpeg", "image/png", "image/webp"].includes(image.type)) return json({ error: "Formats acceptés : JPG, PNG et WebP." }, 415, origin);
         if (image.size > 4 * 1024 * 1024) return json({ error: "L’image doit peser moins de 4 Mo après préparation." }, 413, origin);
       }
+      if (!allowRequest(user.id)) return json({ error: "Limite temporaire atteinte : quatre générations ou retouches par minute. Réessayez dans un instant." }, 429, origin);
+      const quotaId = env.QUOTA.idFromName("global-image-quota");
+      const quotaResponse = await env.QUOTA.get(quotaId).fetch("https://quota.internal/consume", { method: "POST" });
+      const quota = await quotaResponse.json();
+      if (!quota.allowed) return json({ error: "Le quota gratuit quotidien de création d’images est atteint (60 opérations). Il sera renouvelé demain à 00 h UTC." }, 429, origin);
 
       const aiForm = new FormData();
       aiForm.append("prompt", prompt);
