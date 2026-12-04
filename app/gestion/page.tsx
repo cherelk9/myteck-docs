@@ -56,8 +56,8 @@ export default function GestionPage(){
   const [cashDescription,setCashDescription]=useState("");
   const [cashCategory,setCashCategory]=useState("other");
   const [cashAmount,setCashAmount]=useState("");
-  const [reportStart,setReportStart]=useState(()=>{const d=new Date();d.setDate(d.getDate()-6);return d.toLocaleDateString("en-CA");});
-  const [reportEnd,setReportEnd]=useState(()=>new Date().toLocaleDateString("en-CA"));
+  const [reportStart,setReportStart]=useState(()=>{const d=new Date();d.setDate(d.getDate()-6);return d.toISOString().slice(0,10);});
+  const [reportEnd,setReportEnd]=useState(()=>today());
 
   const load=useCallback(async(uid:string)=>{
     if(!db)return;
