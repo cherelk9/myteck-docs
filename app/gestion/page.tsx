@@ -40,6 +40,7 @@ export default function GestionPage(){
   const [productSell,setProductSell]=useState("0");
   const [productImage,setProductImage]=useState<File|null>(null);
   const [dailyCostOfGoods,setDailyCostOfGoods]=useState(0);
+  const [dailyRevenue,setDailyRevenue]=useState(0);
   const [stockProduct,setStockProduct]=useState("");
   const [stockType,setStockType]=useState<"purchase"|"sale">("purchase");
   const [stockQty,setStockQty]=useState("1");
@@ -77,8 +78,12 @@ export default function GestionPage(){
     const signedProducts=await Promise.all(((p.data??[]) as Product[]).map(async product=>{if(!product.image_url)return product;const bucket=product.company_id?"company-product-images":"product-images";const {data:signed}=await db.storage.from(bucket).createSignedUrl(product.image_url,3600);return {...product,image_url:signed?.signedUrl??null};}));
     setProducts(signedProducts);
     const dayStart=new Date();dayStart.setHours(0,0,0,0);
-    const {data:salesToday}=await db.from("stock_movements").select("quantity,unit_cost").eq("user_id",uid).eq("movement_type","sale").gte("occurred_at",dayStart.toISOString());
+    const [{data:salesToday},{data:receiptsToday}]=await Promise.all([
+      db.from("stock_movements").select("quantity,unit_cost").eq("user_id",uid).eq("movement_type","sale").gte("occurred_at",dayStart.toISOString()),
+      db.from("cash_transactions").select("amount").eq("user_id",uid).eq("transaction_type","income").eq("category","sale").eq("transaction_date",today())
+    ]);
     setDailyCostOfGoods((salesToday??[]).reduce((sum,row)=>sum+Number(row.quantity)*Number(row.unit_cost),0));
+    setDailyRevenue((receiptsToday??[]).reduce((sum,row)=>sum+Number(row.amount),0));
     setInvoices((i.data??[]) as Invoice[]);
     setDebts((d.data??[]) as Debt[]);
     setCash((t.data??[]) as Cash[]);
@@ -244,7 +249,7 @@ export default function GestionPage(){
           <div className="stat"><div><div className="stat-label">Dépenses enregistrées</div><div className="stat-value">{money(totals.expense)}</div></div><TrendingDown/></div>
           <div className="stat"><div><div className="stat-label">Trésorerie nette</div><div className="stat-value">{money(totals.balance)}</div></div><Wallet/></div>
           <div className="stat"><div><div className="stat-label">Dettes à recevoir</div><div className="stat-value">{money(totals.receivable)}</div></div><BellRing/></div>
-          <div className="stat"><div><div className="stat-label">Gain brut estimé du jour</div><div className="stat-value">{money(cash.filter(x=>x.transaction_type==="income"&&x.category==="sale"&&x.transaction_date===today()).reduce((sum,x)=>sum+Number(x.amount),0)-dailyCostOfGoods)}</div></div><TrendingUp/></div>
+          <div className="stat"><div><div className="stat-label">Gain brut estimé du jour</div><div className="stat-value">{money(dailyRevenue-dailyCostOfGoods)}</div></div><TrendingUp/></div>
         </div>
         <div className="studio-card">
           <div className="studio-card-title"><div><h2>Alertes et points à suivre</h2><p>Les informations qui demandent votre attention.</p></div><AlertTriangle size={22}/></div>
