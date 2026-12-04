@@ -309,3 +309,76 @@
 }
 @media(max-width:380px){.gestion-header-start{gap:6px}.gestion-header-start>.studio-back{font-size:11px;padding:8px 7px}}
 @media(prefers-reduced-motion:reduce){.gestion-drawer,.gestion-drawer-layer,.gestion-menu-trigger,.gestion-drawer-links a{animation:none;transition:none}}
+
+
+/* Alignement final de l'en-tête Gestion : marque et retour sur une ligne,
+   icône de navigation seule sur la ligne suivante en mobile. */
+.gestion-menu-trigger{
+  width:40px;
+  height:40px;
+  min-width:40px;
+  min-height:40px;
+  padding:0;
+  gap:0;
+  flex:0 0 40px;
+}
+.gestion-menu-trigger svg{display:block;flex:0 0 auto}
+@media(max-width:700px){
+  .gestion-header{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto;
+    align-items:center;
+    column-gap:12px;
+    row-gap:9px;
+    padding:10px 14px;
+  }
+  .gestion-header-start{display:contents}
+  .gestion-header-start>.studio-back{
+    grid-column:1;
+    grid-row:1;
+    justify-self:start;
+    align-self:center;
+    min-height:40px;
+    padding:8px 0;
+  }
+  .gestion-header>.brand{
+    grid-column:2;
+    grid-row:1;
+    justify-self:end;
+    align-self:center;
+    margin:0;
+  }
+  .gestion-header-start>.gestion-menu-trigger{
+    grid-column:1;
+    grid-row:2;
+    justify-self:start;
+    align-self:center;
+  }
+}
+
+/* Gestion : conserver le défilement horizontal historique des rubriques sur mobile.
+   Cette règle est volontairement limitée à la page Gestion. */
+@media(max-width:700px){
+  body:has(.gestion-header) .studio-tabs{
+    display:flex;
+    flex-wrap:nowrap;
+    gap:8px;
+    max-width:100%;
+    overflow-x:auto;
+    overflow-y:hidden;
+    padding:0 0 7px;
+    scrollbar-width:thin;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+  }
+  body:has(.gestion-header) .studio-tabs button{
+    flex:0 0 auto;
+    width:auto;
+    min-width:max-content;
+    min-height:44px;
+    white-space:nowrap;
+    overflow-wrap:normal;
+    padding:11px 13px;
+  }
+}
