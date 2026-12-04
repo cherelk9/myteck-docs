@@ -47,7 +47,7 @@ export async function POST(request:Request){
       "Échéance : "+(invoice.due_date||"Non définie"),
       "--------------------------------",
       "DÉSIGNATION  |  QTÉ  |  PRIX UNITAIRE  |  TOTAL",
-      ...(items??[]).map((item:{description:string;quantity:number;unit_price:number;line_total:number})=>item.description+"  |  "+item.quantity+"  |  "+money(item.unit_price,invoice.currency)+"  |  "+money(item.line_total,invoice.currency)),
+      ...(items??[]).map((item:{description:string;quantity:number;unit_price:number;line_total:number},index:number)=>(index+1)+". "+item.description+" | "+item.quantity+" x "+new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Number(item.unit_price)||0)+" = "+new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Number(item.line_total)||0)+" "+invoice.currency),
       ...(items?.length?[]:["Détail : "+(invoice.notes||"Prestation / produit")]),
       "--------------------------------",
       "TOTAL : "+money(invoice.total,invoice.currency),
