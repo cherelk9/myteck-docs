@@ -30,7 +30,7 @@ jobs:
       - name: Run unit tests
         run: npm test
       - name: Check formatting and lint rules
-        run: npx eslint app/page.tsx app/gestion/page.tsx app/api/ai/route.ts app/ventes/page.tsx app/telechargements/page.tsx 'app/api/company-sales/[saleId]/invoice/route.ts' app/api/invoices/verify/route.ts app/api/gestion/report/route.ts 'app/documents/[id]/page.tsx' app/generated-file-toast.tsx 'app/gestion/produits/[id]/page.tsx' 'app/v/[token]/page.tsx' app/api/documents/export-pdf/route.ts app/studio/page.tsx
+        run: npx eslint app/page.tsx app/gestion/page.tsx app/api/ai/route.ts app/ventes/page.tsx app/telechargements/page.tsx 'app/api/company-sales/[saleId]/invoice/route.ts' 'app/api/company-quotes/[quoteId]/pdf/route.ts' app/access-guard.tsx app/api/invoices/verify/route.ts app/api/gestion/report/route.ts 'app/documents/[id]/page.tsx' app/generated-file-toast.tsx 'app/gestion/produits/[id]/page.tsx' 'app/v/[token]/page.tsx' app/api/documents/export-pdf/route.ts app/studio/page.tsx
       - name: TypeScript type check
         run: npx tsc --noEmit
       - name: Production build
