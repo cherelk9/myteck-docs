@@ -16,53 +16,52 @@ const [toast, gestion, css, notifications, studio, ventes, downloads, product, d
   readFile(new URL("../app/auth/reset-password/page.tsx", import.meta.url), "utf8")
 ]);
 
-test("the root notification component handles the shared event and file-ready event", () => {
+test("the root notification component handles shared notices and generated files", () => {
   assert.match(toast, /addEventListener\("myteck:notify"/);
   assert.match(toast, /addEventListener\("myteck:file-ready"/);
   assert.match(toast, /removeEventListener\("myteck:notify"/);
   assert.match(toast, /removeEventListener\("myteck:file-ready"/);
+  assert.match(toast, /role=\{item\.kind === "error" \? "alert" : "status"\}/);
 });
 
-test("file downloads are only offered for file notifications", () => {
+test("only file notifications expose a download action and download errors reuse the shared toast", () => {
   assert.match(toast, /item\.kind === "file" && <button/);
-  assert.match(toast, /window\.dispatchEvent\(new CustomEvent\("myteck:notify"/);
+  assert.match(toast, /notifyUser\(/);
   assert.doesNotMatch(toast, /window\.alert\(/);
 });
 
-test("management feedback is dispatched directly for every action, including repeated messages", () => {
-  assert.match(gestion, /const setMessage = \(message: string\) =>/);
-  assert.match(gestion, /new CustomEvent\("myteck:notify"/);
+test("management dispatches each message directly, including identical consecutive messages", () => {
+  assert.match(gestion, /notifyUser\(message/);
   assert.doesNotMatch(gestion, /\[message,setMessage\]=useState/);
   assert.doesNotMatch(gestion, /className="studio-message"/);
 });
 
-test("date fields use shrinkable grid tracks and never exceed their form width", () => {
+test("date inputs are shrinkable and constrained to the responsive form width", () => {
   assert.match(css, /\.cv-fields\{[^}]*repeat\(2,minmax\(0,1fr\)\)[^}]*min-width:0/);
   assert.match(css, /\.cv-fields input\[type="date"\]\{[^}]*min-width:0[^}]*max-width:100%/);
   assert.match(css, /@media\(max-width:640px\)\{\.cv-fields\{grid-template-columns:minmax\(0,1fr\)\}/);
 });
 
-test("all application modules use the shared notification dispatcher without duplicate local banners", () => {
+test("all interactive application modules use the same notification dispatcher", () => {
   for (const source of [gestion, studio, ventes, downloads, product, documentEditor, templates, resetPassword]) {
     assert.match(source, /notifyUser/);
   }
-  assert.doesNotMatch(studio, /className="studio-message"/);
-  assert.doesNotMatch(ventes, /className="studio-message"/);
-  assert.doesNotMatch(downloads, /className="studio-message"/);
+  for (const source of [studio, ventes, downloads, templates]) {
+    assert.doesNotMatch(source, /className="studio-message"/);
+  }
   assert.doesNotMatch(product, /className="studio-notice"/);
+  assert.doesNotMatch(documentEditor, /className="editor-message"|className="saved-label"/);
   assert.doesNotMatch(studio, /window\.alert\(/);
+  assert.doesNotMatch(documentEditor, /window\.alert\(/);
 });
 
-test("the shared dispatcher classifies errors and emits a single typed event", () => {
+test("the notification dispatcher emits one typed event and distinguishes errors", () => {
   assert.match(notifications, /new CustomEvent\("myteck:notify"/);
   assert.match(notifications, /inferNotificationKind/);
   assert.match(notifications, /"error"/);
   assert.match(notifications, /"success"/);
 });
 
-test("document, template and password-reset pages do not render duplicate local notification banners", () => {
-  assert.doesNotMatch(documentEditor, /className="editor-message"/);
-  assert.doesNotMatch(documentEditor, /className="saved-label"/);
-  assert.doesNotMatch(templates, /className="studio-message"/);
-  assert.doesNotMatch(resetPassword, /role="status"/);
+test("password recovery no longer renders a competing inline notification", () => {
+  assert.doesNotMatch(resetPassword, /\{message&&/);
 });
