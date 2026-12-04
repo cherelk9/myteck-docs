@@ -208,7 +208,7 @@ export default function StudioPage() {
       if(!fileId)throw new Error("Référence de notification absente.");
       window.dispatchEvent(new CustomEvent("myteck:file-ready",{detail:{id:fileId,fileName,title:"Votre PDF est prêt",message:fileName+" a été exporté avec succès."}}));
       const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-      setMessage(fileName+" a été enregistré dans le centre de notifications.");
+      // La notification globale de fichier a déjà été déclenchée.
     }catch(error){setMessage(error instanceof Error?error.message:"Impossible d’exporter ce PDF.");}
     finally{setPdfBusy(false);}
   }
