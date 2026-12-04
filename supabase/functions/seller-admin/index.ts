@@ -28,13 +28,12 @@ function slug(value: string) {
 }
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get("origin") || productionOrigin;
+  const localOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  if (origin !== productionOrigin && !localOrigin) return response({ error: "Origine non autorisée." }, 403);
+  corsHeaders["Access-Control-Allow-Origin"] = origin;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return response({ error: "Méthode non autorisée." }, 405);
-
-  const origin = req.headers.get("origin");
-  if (origin && origin !== corsHeaders["Access-Control-Allow-Origin"] && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-    return response({ error: "Origine non autorisée." }, 403);
-  }
 
   const authorization = req.headers.get("Authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
