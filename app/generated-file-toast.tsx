@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Download, FileCheck2, X } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { notifyUser } from "@/lib/notifications";
 
 type ToastData = { id: string; fileName: string; title?: string; message?: string; kind?: "file" | "success" | "error" | "info" };
 
@@ -120,11 +121,7 @@ export default function GeneratedFileToast() {
       anchor.click();
       anchor.remove();
     } catch (error) {
-      window.dispatchEvent(new CustomEvent("myteck:notify", { detail: {
-        kind: "error",
-        title: "Téléchargement impossible",
-        message: error instanceof Error ? error.message : "Impossible de télécharger le fichier."
-      }}));
+      notifyUser(error instanceof Error ? error.message : "Impossible de télécharger le fichier.", "error", "Téléchargement impossible");
     } finally {
       setBusy(false);
     }
