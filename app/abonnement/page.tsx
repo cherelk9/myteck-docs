@@ -27,6 +27,9 @@ export default function AbonnementPage() {
   const [busy, setBusy] = useState<PlanCode | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [lastCheckAt, setLastCheckAt] = useState(0);
 
   const refresh = useCallback(async () => {
     if (!db) { setLoading(false); return; }
@@ -61,10 +64,17 @@ export default function AbonnementPage() {
             cache: "no-store"
           });
           const result = await status.json();
-          if (status.ok && result.status === "SUCCESSFUL") setMessage("Paiement confirmé. Votre abonnement est activé.");
-          else if (status.ok) setMessage("Paiement en attente de confirmation. Vous pouvez actualiser le statut dans quelques instants.");
-          else setMessage(result.error || "La vérification du paiement a échoué.");
-          window.history.replaceState({}, "", "/abonnement");
+          setLastCheckAt(Date.now());
+          if (status.ok && result.status === "SUCCESSFUL") {
+            setMessage("Paiement confirmé. Votre abonnement est activé.");
+            window.history.replaceState({}, "", "/abonnement");
+          } else {
+            setPendingPaymentId(paymentId);
+            setMessage(status.ok
+              ? "Paiement en attente de confirmation. Vous pourrez vérifier à nouveau dans quelques instants."
+              : (result.error || "La vérification du paiement a échoué. Vous pourrez réessayer."));
+            window.history.replaceState({}, "", "/abonnement");
+          }
         }
 
         const response = await fetch("/api/billing/me", {
@@ -115,6 +125,38 @@ export default function AbonnementPage() {
 
   const currentPlan = plans.find((plan) => plan.code === billing?.planCode);
 
+  async function verifyPendingPayment() {
+    if (!db || !pendingPaymentId) return;
+    if (Date.now() - lastCheckAt < 15000) {
+      setError("Patientez quelques secondes avant une nouvelle vérification.");
+      return;
+    }
+    setVerifying(true); setError("");
+    setLastCheckAt(Date.now());
+    try {
+      const { data } = await db.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Votre session a expiré. Reconnectez-vous.");
+      const response = await fetch("/api/billing/status?paymentId=" + encodeURIComponent(pendingPaymentId), {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "La vérification du paiement a échoué.");
+      if (result.status === "SUCCESSFUL") {
+        setMessage("Paiement confirmé. Votre abonnement est activé.");
+        setPendingPaymentId(null);
+        await refresh();
+      } else {
+        setMessage("Le fournisseur n’a pas encore confirmé le paiement. Réessayez dans quelques instants.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de vérifier le paiement.");
+    } finally {
+      setVerifying(false);
+    }
+  }
+
   return (
     <main style={{ minHeight: "100vh", background: "#f4f7fb", color: "#17233b", padding: "28px 16px 60px" }}>
       <div style={{ maxWidth: 1120, margin: "0 auto" }}>
@@ -130,7 +172,7 @@ export default function AbonnementPage() {
           <p style={{ margin: 0, color: "#77859a", fontSize: 14 }}>Trois jours d’essai Premium Plus sont offerts à chaque nouveau compte. Aucun prélèvement automatique n’est effectué.</p>
         </header>
 
-        {message && <div role="status" style={{ padding: 14, borderRadius: 13, background: "#eaf8f1", color: "#176b48", marginBottom: 16 }}>{message}</div>}
+        {message && <div role="status" style={{ padding: 14, borderRadius: 13, background: "#eaf8f1", color: "#176b48", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}><span>{message}</span>{pendingPaymentId && <button disabled={verifying || Date.now() - lastCheckAt < 15000} onClick={() => void verifyPendingPayment()} style={{ border: 0, borderRadius: 9, padding: "9px 12px", background: "#176b48", color: "#fff", fontWeight: 750 }}>{verifying ? "Vérification…" : "Vérifier le paiement"}</button>}</div>}
         {error && <div role="alert" style={{ padding: 14, borderRadius: 13, background: "#fff0f0", color: "#a52e3a", marginBottom: 16 }}>{error}</div>}
 
         {loading ? <div style={{ padding: 40, textAlign: "center", color: "#738198" }}><LoaderCircle className="animate-spin" style={{ display: "inline-block" }}/> Chargement de votre abonnement…</div> : (
