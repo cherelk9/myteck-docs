@@ -68,6 +68,9 @@ export default function AbonnementPage() {
           if (status.ok && result.status === "SUCCESSFUL") {
             setMessage("Paiement confirmé. Votre abonnement est activé.");
             window.history.replaceState({}, "", "/abonnement");
+          } else if (status.ok && (result.status === "FAILED" || result.status === "EXPIRED")) {
+            setMessage(result.status === "EXPIRED" ? "Le lien de paiement a expiré. Lancez un nouveau paiement." : "Le paiement a échoué. Vous pouvez relancer une nouvelle tentative.");
+            window.history.replaceState({}, "", "/abonnement");
           } else {
             setPendingPaymentId(paymentId);
             setMessage(status.ok
@@ -147,6 +150,10 @@ export default function AbonnementPage() {
         setPendingPaymentId(null);
         window.history.replaceState({}, "", "/abonnement");
         await refresh();
+      } else if (result.status === "FAILED" || result.status === "EXPIRED") {
+        setMessage(result.status === "EXPIRED" ? "Le lien de paiement a expiré. Lancez un nouveau paiement." : "Le paiement a échoué. Vous pouvez relancer une nouvelle tentative.");
+        setPendingPaymentId(null);
+        window.history.replaceState({}, "", "/abonnement");
       } else {
         setMessage("Le fournisseur n’a pas encore confirmé le paiement. Réessayez dans quelques instants.");
       }
