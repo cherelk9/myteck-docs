@@ -16,12 +16,17 @@ export async function GET(request: Request) {
   if (!isUuid(paymentId)) return jsonNoStore({ error: "Identifiant de paiement invalide." }, 400);
 
   const { data: payment, error } = await admin.from("payments")
-    .select("id,user_id,provider,amount,status,provider_reference,metadata")
+    .select("id,user_id,provider,amount,status,provider_reference,metadata,updated_at")
     .eq("id", paymentId).eq("user_id", user.id).maybeSingle();
   if (error || !payment || payment.provider !== "fapshi" || payment.metadata?.purpose !== "subscription") {
     return jsonNoStore({ error: "Paiement introuvable ou accès refusé." }, 404);
   }
   if (payment.status === "successful") return jsonNoStore({ status: "SUCCESSFUL", activated: true });
+  if (payment.status === "failed") return jsonNoStore({ status: "FAILED", activated: false });
+  if (payment.status === "cancelled") return jsonNoStore({ status: "EXPIRED", activated: false });
+  if (payment.status === "processing" && Date.now() - new Date(payment.updated_at).getTime() < 15000) {
+    return jsonNoStore({ status: "PENDING", activated: false, retryAfterSeconds: 15 });
+  }
   if (!payment.provider_reference) return jsonNoStore({ status: "PENDING", activated: false });
 
   try {
