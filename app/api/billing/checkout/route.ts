@@ -34,7 +34,8 @@ export async function POST(request: Request) {
     return jsonNoStore({ error: "Le montant de cet abonnement ne respecte pas le minimum Fapshi." }, 400);
   }
 
-  const origin = new URL(request.url).origin;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://myteck-docs.cherel-ongouda.workers.dev";
+  const origin = new URL(appUrl).origin;
   const { data: payment, error: insertError } = await admin.from("payments").insert({
     user_id: user.id,
     provider: "fapshi",
