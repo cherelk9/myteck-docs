@@ -190,9 +190,9 @@ export default function AbonnementPage() {
                 <p style={{ color: "#65748a", margin: "9px 0 0", fontSize: 13 }}>
                   {billing.status === "trialing" && billing.access
                     ? "Essai Premium Plus actif jusqu’au " + date(billing.trialEndsAt)
-                    : billing.status === "active"
+                    : billing.status === "active" && billing.access
                       ? (currentPlan?.name || "Abonnement actif") + " · accès jusqu’au " + date(billing.currentPeriodEnd)
-                      : "Votre essai gratuit est terminé. Choisissez une formule pour continuer."}
+                      : "Votre accès est arrivé à expiration. Choisissez une formule pour continuer."}
                 </p>
               </section>
             )}
