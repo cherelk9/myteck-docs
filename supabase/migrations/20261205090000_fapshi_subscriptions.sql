@@ -358,9 +358,9 @@ begin
     v_interval := v_payment.metadata ->> 'billing_interval';
     v_days := nullif(v_payment.metadata ->> 'duration_days','')::integer;
 
-    if v_plan not in ('classique','vip','premium','premium_plus')
-       or v_interval not in ('day','week','month','quarter','year')
-       or v_days not in (1,7,30,90,365) then
+    if v_plan is null or v_plan not in ('classique','vip','premium','premium_plus')
+       or v_interval is null or v_interval not in ('day','week','month','quarter','year')
+       or v_days is null or v_days not in (1,7,30,90,365) then
       raise exception 'Subscription plan metadata is invalid';
     end if;
 
