@@ -200,6 +200,7 @@ end;
 $function$;
 
 -- Storage objects must follow the same subscription checks as their database records.
+alter table storage.objects enable row level security;
 drop policy if exists billing_documents_storage_required on storage.objects;
 create policy billing_documents_storage_required
   on storage.objects as restrictive for all to authenticated
