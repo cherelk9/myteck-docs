@@ -151,7 +151,7 @@ as $function$
   select private.billing_plan_at_least(p_min_plan);
 $function$;
 revoke all on function public.billing_plan_at_least(text) from public, anon;
-grant execute on function public.billing_plan_at_least(text) to authenticated;
+grant execute on function public.billing_plan_at_least(text) to authenticated, service_role;
 
 -- Restrictive policies add the billing condition without weakening existing ownership/RLS rules.
 do $function$
@@ -160,7 +160,7 @@ declare
 begin
   foreach v_table in array array[
     'documents','generated_files','notifications',
-    'companies','company_memberships','company_sales','company_sale_items',
+    'companies','company_sales','company_sale_items',
     'products','stock_movements','customers','suppliers',
     'cash_transactions','customer_debts','debt_reminders',
     'invoices','invoice_items','invoice_payments'
@@ -181,7 +181,7 @@ declare
   v_table text;
 begin
   foreach v_table in array array[
-    'companies','company_memberships','company_sales','company_sale_items',
+    'companies','company_sales','company_sale_items',
     'products','stock_movements','customers','suppliers'
   ] loop
     execute format('drop policy if exists billing_vip_required on public.%I', v_table);
@@ -228,6 +228,7 @@ begin
   values (new.id, new.raw_user_meta_data ->> 'full_name')
   on conflict (id) do nothing;
 
+  if coalesce(new.raw_user_meta_data ->> 'account_type','') <> 'company_seller' then
   insert into public.user_subscriptions (
     user_id, plan_code, status, trial_started_at, trial_ends_at, is_comped
   ) values (
@@ -239,6 +240,7 @@ begin
     v_comped
   )
   on conflict (user_id) do nothing;
+  end if;
 
   return new;
 end;
@@ -268,6 +270,7 @@ select
     'cherel.elembe@facsciences-uy1.cm'
   )
 from auth.users u
+where coalesce(u.raw_user_meta_data ->> 'account_type','') <> 'company_seller'
 on conflict (user_id) do nothing;
 
 -- Backfill the two owner accounts as permanently comped, including pre-existing rows.
