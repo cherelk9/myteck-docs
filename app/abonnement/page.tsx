@@ -172,7 +172,7 @@ export default function AbonnementPage() {
           <p style={{ margin: 0, color: "#77859a", fontSize: 14 }}>Trois jours d’essai Premium Plus sont offerts à chaque nouveau compte. Aucun prélèvement automatique n’est effectué.</p>
         </header>
 
-        {message && <div role="status" style={{ padding: 14, borderRadius: 13, background: "#eaf8f1", color: "#176b48", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}><span>{message}</span>{pendingPaymentId && <button disabled={verifying || Date.now() - lastCheckAt < 15000} onClick={() => void verifyPendingPayment()} style={{ border: 0, borderRadius: 9, padding: "9px 12px", background: "#176b48", color: "#fff", fontWeight: 750 }}>{verifying ? "Vérification…" : "Vérifier le paiement"}</button>}</div>}
+        {message && <div role="status" style={{ padding: 14, borderRadius: 13, background: "#eaf8f1", color: "#176b48", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}><span>{message}</span>{pendingPaymentId && <button disabled={verifying} onClick={() => void verifyPendingPayment()} style={{ border: 0, borderRadius: 9, padding: "9px 12px", background: "#176b48", color: "#fff", fontWeight: 750 }}>{verifying ? "Vérification…" : "Vérifier le paiement"}</button>}</div>}
         {error && <div role="alert" style={{ padding: 14, borderRadius: 13, background: "#fff0f0", color: "#a52e3a", marginBottom: 16 }}>{error}</div>}
 
         {loading ? <div style={{ padding: 40, textAlign: "center", color: "#738198" }}><LoaderCircle className="animate-spin" style={{ display: "inline-block" }}/> Chargement de votre abonnement…</div> : (
