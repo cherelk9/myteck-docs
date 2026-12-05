@@ -1,4 +1,4 @@
-import { authenticateBillingRequest, fapshiRequest, jsonNoStore } from "@/lib/billing/server";
+import { authenticateBillingRequest, fapshiRequest, getFapshiConfig, jsonNoStore } from "@/lib/billing/server";
 import { getDurationDays, getPlanPrice, isAdminEmail, isBillingInterval, isPlanCode } from "@/lib/billing/plans";
 
 export const runtime = "nodejs";
@@ -20,6 +20,10 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch { return jsonNoStore({ error: "Requête invalide." }, 400); }
   if (!isPlanCode(body.planCode) || !isBillingInterval(body.billingInterval)) {
     return jsonNoStore({ error: "Choisissez une formule et une durée valides." }, 400);
+  }
+
+  if (!getFapshiConfig()) {
+    return jsonNoStore({ error: "Les identifiants Fapshi Sandbox ne sont pas encore configurés dans les secrets Cloudflare." }, 503);
   }
 
   const planCode = body.planCode;
