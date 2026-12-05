@@ -26,10 +26,10 @@ export function getFapshiConfig() {
   };
 }
 
-export function createAdminSupabase(): SupabaseClient<any> | null {
+export function createAdminSupabase(): SupabaseClient | null {
   const config = getSupabaseServerConfig();
   if (!config) return null;
-  return createClient<any>(config.url, config.serviceRoleKey, {
+  return createClient(config.url, config.serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
 }
