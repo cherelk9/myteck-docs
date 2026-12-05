@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { createAdminSupabase, fapshiRequest, getFapshiConfig, jsonNoStore } from "@/lib/billing/server";
 
 export const runtime = "nodejs";
@@ -17,8 +18,9 @@ export async function POST(request: Request) {
   if (!config?.webhookSecret) return jsonNoStore({ error: "Secret webhook Fapshi non configuré." }, 503);
 
   const receivedSecret = request.headers.get("x-wh-secret") || "";
-  if (receivedSecret.length !== config.webhookSecret.length ||
-      !crypto.timingSafeEqual(new TextEncoder().encode(receivedSecret), new TextEncoder().encode(config.webhookSecret))) {
+  const receivedBytes = Buffer.from(receivedSecret);
+  const expectedBytes = Buffer.from(config.webhookSecret);
+  if (receivedBytes.length !== expectedBytes.length || !timingSafeEqual(receivedBytes, expectedBytes)) {
     return jsonNoStore({ error: "Webhook non authentifié." }, 401);
   }
 
