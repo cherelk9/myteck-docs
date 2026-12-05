@@ -12,7 +12,9 @@ export const metadata: Metadata = {
   description: "Myteck Docs : création de documents, traduction multilingue, CV professionnels et outils de retouche d’image. Une plateforme documentaire pensée au Cameroun et à l’international.",
   keywords: ["Myteck Docs", "documents en ligne", "traduction", "CV professionnel", "PDF", "Cameroun", "Yaoundé", "outils documentaires"],
   manifest: "/manifest.webmanifest",
-  robots: { index: false, follow: true },
+  // Les pages publiques peuvent être indexées. Les espaces privés sont exclus
+  // séparément dans robots.ts et ne figurent jamais dans le sitemap.
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
   openGraph: { title: "Myteck Docs — Vos documents, intelligemment", description: "Créez et organisez vos documents avec Myteck Docs.", type: "website", locale: "fr_FR", siteName: "Myteck Docs" },
   applicationName: "Myteck Docs",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Myteck Docs" }
