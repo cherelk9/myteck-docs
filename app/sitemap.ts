@@ -16,11 +16,8 @@ const publicPages = [
 ] as const;
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date("2026-12-05T00:00:00.000Z");
-
   return publicPages.map(({ path, priority }) => ({
     url: new URL(path, siteUrl).toString(),
-    lastModified,
     changeFrequency: "monthly",
     priority
   }));
