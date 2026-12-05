@@ -1,4 +1,4 @@
-import { createClient, type User } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 
 export const FAPSHI_SANDBOX_URL = "https://sandbox.fapshi.com";
 export const FAPSHI_LIVE_URL = "https://live.fapshi.com";
@@ -26,17 +26,17 @@ export function getFapshiConfig() {
   };
 }
 
-export function createAdminSupabase() {
+export function createAdminSupabase(): SupabaseClient<any> | null {
   const config = getSupabaseServerConfig();
   if (!config) return null;
-  return createClient(config.url, config.serviceRoleKey, {
+  return createClient<any>(config.url, config.serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
 }
 
 export async function authenticateBillingRequest(request: Request): Promise<{
   user: User;
-  admin: ReturnType<typeof createClient>;
+  admin: SupabaseClient<any>;
 } | null> {
   const config = getSupabaseServerConfig();
   if (!config) return null;
@@ -44,13 +44,13 @@ export async function authenticateBillingRequest(request: Request): Promise<{
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (!token) return null;
 
-  const verifier = createClient(config.url, config.publishableKey, {
+  const verifier = createClient<any>(config.url, config.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
   const { data, error } = await verifier.auth.getUser(token);
   if (error || !data.user) return null;
 
-  const admin = createClient(config.url, config.serviceRoleKey, {
+  const admin = createClient<any>(config.url, config.serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
   return { user: data.user, admin };
