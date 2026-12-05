@@ -62,6 +62,18 @@ Deno.serve(async (req) => {
     return response({ error: "Seul le propriétaire actif peut gérer les vendeurs." }, 403);
   }
 
+  const { data: subscription, error: subscriptionError } = await admin.from("user_subscriptions")
+    .select("plan_code,status,trial_ends_at,current_period_end,is_comped")
+    .eq("user_id", authData.user.id).maybeSingle();
+  const now = Date.now();
+  const hasPremiumPlus = Boolean(subscription?.is_comped) ||
+    (subscription?.plan_code === "premium_plus" &&
+      ((subscription.status === "trialing" && subscription.trial_ends_at && new Date(subscription.trial_ends_at).getTime() > now) ||
+       (subscription.status === "active" && subscription.current_period_end && new Date(subscription.current_period_end).getTime() > now)));
+  if (subscriptionError || !hasPremiumPlus) {
+    return response({ error: "La gestion des comptes vendeurs et des rôles est réservée à l’offre Premium Plus active." }, 403);
+  }
+
   if (payload.action === "list") {
     const { data, error } = await admin.from("company_memberships")
       .select("id,role,active,display_name,phone,login_email,created_at,deleted_at")
