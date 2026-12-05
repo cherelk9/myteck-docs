@@ -1,9 +1,9 @@
 -- Myteck Docs billing: 3-day trial, four plans, server-verified Fapshi payments.
 -- Apply this migration only after reviewing the PR. It does not enable live payments.
 
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to authenticated, service_role;
+create schema if not exists myteck_billing;
+revoke all on schema myteck_billing from public, anon, authenticated;
+grant usage on schema myteck_billing to authenticated, service_role;
 
 create table if not exists public.user_subscriptions (
   id uuid primary key default gen_random_uuid(),
@@ -42,7 +42,7 @@ create unique index if not exists payment_events_provider_event_unique
   on public.payment_events(provider, provider_event_id)
   where provider_event_id is not null;
 
-create or replace function private.account_plan_rank(p_user_id uuid)
+create or replace function myteck_billing.account_plan_rank(p_user_id uuid)
 returns integer
 language plpgsql
 stable
@@ -84,7 +84,7 @@ begin
 end;
 $function$;
 
-create or replace function private.billing_plan_rank()
+create or replace function myteck_billing.billing_plan_rank()
 returns integer
 language plpgsql
 stable
@@ -97,11 +97,11 @@ declare
 begin
   if v_user_id is null then return 0; end if;
 
-  v_rank := private.account_plan_rank(v_user_id);
+  v_rank := myteck_billing.account_plan_rank(v_user_id);
   if v_rank > 0 then return v_rank; end if;
 
   -- Seller/director accounts inherit the subscription of the company owner.
-  select coalesce(max(private.account_plan_rank(c.owner_id)), 0)
+  select coalesce(max(myteck_billing.account_plan_rank(c.owner_id)), 0)
   into v_rank
   from public.company_memberships m
   join public.companies c on c.id = m.company_id
@@ -113,24 +113,24 @@ begin
 end;
 $function$;
 
-create or replace function private.billing_has_access()
+create or replace function myteck_billing.billing_has_access()
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $function$
-  select private.billing_plan_rank() >= 1;
+  select myteck_billing.billing_plan_rank() >= 1;
 $function$;
 
-create or replace function private.billing_plan_at_least(p_min_plan text)
+create or replace function myteck_billing.billing_plan_at_least(p_min_plan text)
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $function$
-  select private.billing_plan_rank() >= case p_min_plan
+  select myteck_billing.billing_plan_rank() >= case p_min_plan
     when 'classique' then 1
     when 'vip' then 2
     when 'premium' then 3
@@ -139,8 +139,8 @@ as $function$
   end;
 $function$;
 
-grant execute on function private.billing_has_access() to authenticated;
-grant execute on function private.billing_plan_at_least(text) to authenticated;
+grant execute on function myteck_billing.billing_has_access() to authenticated;
+grant execute on function myteck_billing.billing_plan_at_least(text) to authenticated;
 
 -- A small public wrapper is used by authenticated server routes to check a feature tier.
 create or replace function public.billing_plan_at_least(p_min_plan text)
@@ -150,7 +150,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select private.billing_plan_at_least(p_min_plan);
+  select myteck_billing.billing_plan_at_least(p_min_plan);
 $function$;
 revoke all on function public.billing_plan_at_least(text) from public, anon;
 grant execute on function public.billing_plan_at_least(text) to authenticated, service_role;
@@ -170,7 +170,7 @@ begin
     execute format('alter table public.%I enable row level security', v_table);
     execute format('drop policy if exists billing_subscription_required on public.%I', v_table);
     execute format(
-      'create policy billing_subscription_required on public.%I as restrictive for all to authenticated using (private.billing_has_access()) with check (private.billing_has_access())',
+      'create policy billing_subscription_required on public.%I as restrictive for all to authenticated using (myteck_billing.billing_has_access()) with check (myteck_billing.billing_has_access())',
       v_table
     );
   end loop;
@@ -188,7 +188,7 @@ begin
   ] loop
     execute format('drop policy if exists billing_vip_required on public.%I', v_table);
     execute format(
-      'create policy billing_vip_required on public.%I as restrictive for all to authenticated using (private.billing_plan_at_least(''vip'')) with check (private.billing_plan_at_least(''vip''))',
+      'create policy billing_vip_required on public.%I as restrictive for all to authenticated using (myteck_billing.billing_plan_at_least(''vip'')) with check (myteck_billing.billing_plan_at_least(''vip''))',
       v_table
     );
   end loop;
@@ -206,7 +206,7 @@ begin
   ] loop
     execute format('drop policy if exists billing_premium_required on public.%I', v_table);
     execute format(
-      'create policy billing_premium_required on public.%I as restrictive for all to authenticated using (private.billing_plan_at_least(''premium'')) with check (private.billing_plan_at_least(''premium''))',
+      'create policy billing_premium_required on public.%I as restrictive for all to authenticated using (myteck_billing.billing_plan_at_least(''premium'')) with check (myteck_billing.billing_plan_at_least(''premium''))',
       v_table
     );
   end loop;
