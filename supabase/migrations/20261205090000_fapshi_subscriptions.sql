@@ -199,6 +199,19 @@ begin
 end;
 $function$;
 
+-- Storage objects must follow the same subscription checks as their database records.
+drop policy if exists billing_documents_storage_required on storage.objects;
+create policy billing_documents_storage_required
+  on storage.objects as restrictive for all to authenticated
+  using (bucket_id <> 'user-documents' or myteck_billing.billing_has_access())
+  with check (bucket_id <> 'user-documents' or myteck_billing.billing_has_access());
+
+drop policy if exists billing_product_images_vip_required on storage.objects;
+create policy billing_product_images_vip_required
+  on storage.objects as restrictive for all to authenticated
+  using (bucket_id not in ('product-images','company-product-images') or myteck_billing.billing_plan_at_least('vip'))
+  with check (bucket_id not in ('product-images','company-product-images') or myteck_billing.billing_plan_at_least('vip'));
+
 -- Invoices, debts and cash management start at Premium.
 do $function$
 declare
