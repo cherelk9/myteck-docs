@@ -9,6 +9,9 @@ export async function POST(request: Request) {
   if (!context) return jsonNoStore({ error: "Connexion requise ou configuration serveur incomplète." }, 401);
 
   const { user, admin } = context;
+  if (user.app_metadata?.account_type === "company_seller") {
+    return jsonNoStore({ error: "Le propriétaire de l’entreprise doit choisir ou renouveler l’abonnement." }, 403);
+  }
   if (isAdminEmail(user.email)) {
     return jsonNoStore({ free: true, access: true, message: "Ce compte bénéficie d’un accès administrateur permanent." });
   }
