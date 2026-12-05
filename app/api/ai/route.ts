@@ -95,6 +95,10 @@ export async function POST(request: Request) {
       return jsonError("Session invalide. Reconnectez-vous.", 401);
     }
 
+    const { data: billingAccess, error: billingError } = await supabase.rpc("billing_plan_at_least", { p_min_plan: "classique" });
+    if (billingError) return jsonError("La vérification de votre abonnement est momentanément indisponible.", 503);
+    if (billingAccess !== true) return jsonError("Votre essai gratuit est terminé. Choisissez un abonnement pour continuer.", 402);
+
     const payload = body as Record<string, unknown>;
     const action = payload.action;
     const text = typeof payload.text === "string" ? payload.text.trim() : "";

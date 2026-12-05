@@ -38,7 +38,7 @@ export default function AccessGuard({ children }: { children: React.ReactNode })
           if (alive) router.replace("/");
           return;
         }
-        if (pathname !== "/ventes") { setRestricted(true); router.replace("/ventes"); }
+        if (pathname !== "/ventes" && pathname !== "/abonnement") { setRestricted(true); router.replace("/ventes"); }
         else setRestricted(false);
       } finally {
         checking = false;
