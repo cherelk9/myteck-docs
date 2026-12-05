@@ -30,6 +30,8 @@ drop policy if exists user_subscriptions_read_own on public.user_subscriptions;
 create policy user_subscriptions_read_own
   on public.user_subscriptions for select to authenticated
   using (user_id = (select auth.uid()));
+grant select on public.user_subscriptions to authenticated;
+grant all on public.user_subscriptions to service_role;
 
 -- Fapshi is added to the existing payments ledger; invoice payments remain separate.
 alter table public.payments drop constraint if exists payments_provider_check;
@@ -316,7 +318,7 @@ begin
   if p_trans_id is null or length(p_trans_id) < 4
      or p_external_id is null
      or p_amount is null or p_amount < 100
-     or p_status not in ('SUCCESSFUL','FAILED','EXPIRED','PENDING','CREATED') then
+     or p_status is null or p_status not in ('SUCCESSFUL','FAILED','EXPIRED','PENDING','CREATED') then
     raise exception 'Invalid Fapshi payment payload';
   end if;
 
