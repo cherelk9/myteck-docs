@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import PwaRegister from "./pwa-register";
 import AccessGuard from "./access-guard";
+import BillingGuard from "./billing-guard";
 import GeneratedFileToast from "./generated-file-toast";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://myteck-docs.cherel-ongouda.workers.dev";
@@ -28,5 +29,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fr"><body><AccessGuard>{children}</AccessGuard><GeneratedFileToast /><PwaRegister /></body></html>;
+  return <html lang="fr"><body><AccessGuard><BillingGuard>{children}</BillingGuard></AccessGuard><GeneratedFileToast /><PwaRegister /></body></html>;
 }
