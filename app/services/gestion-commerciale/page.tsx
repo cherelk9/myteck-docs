@@ -38,7 +38,7 @@ const modules = [
     text: "Consignez les mouvements de vente et consultez les indicateurs de ventes et de coût des marchandises afin de suivre la marge journalière."
   },
   {
-    title: "Clients et fournisseurs de données commerciales",
+    title: "Fichier clients",
     text: "Centralisez les informations de vos clients, notamment leurs coordonnées, pour retrouver plus facilement les opérations qui les concernent."
   },
   {
