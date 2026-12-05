@@ -139,6 +139,10 @@ as $function$
   end;
 $function$;
 
+revoke all on function myteck_billing.account_plan_rank(uuid) from public, anon, authenticated;
+revoke all on function myteck_billing.billing_plan_rank() from public, anon, authenticated;
+revoke all on function myteck_billing.billing_has_access() from public, anon;
+revoke all on function myteck_billing.billing_plan_at_least(text) from public, anon;
 grant execute on function myteck_billing.billing_has_access() to authenticated;
 grant execute on function myteck_billing.billing_plan_at_least(text) to authenticated;
 
