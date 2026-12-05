@@ -34,6 +34,13 @@ export async function POST(request: Request) {
     return jsonNoStore({ error: "Le montant de cet abonnement ne respecte pas le minimum Fapshi." }, 400);
   }
 
+  const { count: recentCheckouts, error: rateError } = await admin.from("payments")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id).eq("provider", "fapshi")
+    .gte("created_at", new Date(Date.now() - 60_000).toISOString());
+  if (rateError) return jsonNoStore({ error: "La vérification anti-abus est indisponible. Réessayez." }, 503);
+  if ((recentCheckouts ?? 0) >= 3) return jsonNoStore({ error: "Limite atteinte : trois tentatives de paiement par minute. Réessayez dans un instant." }, 429);
+
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://myteck-docs.cherel-ongouda.workers.dev";
   const origin = new URL(appUrl).origin;
   const { data: payment, error: insertError } = await admin.from("payments").insert({
