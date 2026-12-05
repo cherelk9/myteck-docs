@@ -1,0 +1,103 @@
+{
+  "currency": "XAF",
+  "currencyLabel": "FCFA",
+  "trialDays": 3,
+  "trialPlan": "premium_plus",
+  "intervals": {
+    "day": {
+      "label": "Jour",
+      "days": 1
+    },
+    "week": {
+      "label": "Semaine",
+      "days": 7
+    },
+    "month": {
+      "label": "Mois",
+      "days": 30
+    },
+    "quarter": {
+      "label": "Trimestre",
+      "days": 90
+    },
+    "year": {
+      "label": "Année",
+      "days": 365
+    }
+  },
+  "plans": [
+    {
+      "code": "classique",
+      "name": "Classique",
+      "tagline": "Pour découvrir les outils essentiels",
+      "prices": {
+        "day": 200,
+        "week": 800,
+        "month": 3000,
+        "quarter": 8500,
+        "year": 30000
+      },
+      "features": [
+        "Documents personnels et tableurs",
+        "Outils essentiels de CV, traduction et retouche d’image",
+        "Espace personnel sécurisé"
+      ]
+    },
+    {
+      "code": "vip",
+      "name": "VIP",
+      "tagline": "Pour gérer une petite activité",
+      "prices": {
+        "day": 300,
+        "week": 1200,
+        "month": 4500,
+        "quarter": 12750,
+        "year": 45000
+      },
+      "features": [
+        "Tout le niveau Classique",
+        "Gestion des produits et des stocks",
+        "Mouvements de stock",
+        "Clients et ventes de base",
+        "Rapports simples"
+      ]
+    },
+    {
+      "code": "premium",
+      "name": "Premium",
+      "tagline": "Pour piloter votre activité",
+      "prices": {
+        "day": 400,
+        "week": 1600,
+        "month": 6000,
+        "quarter": 17000,
+        "year": 60000
+      },
+      "features": [
+        "Tout le niveau VIP",
+        "Devis et factures PDF",
+        "Gestion des dettes et rappels",
+        "Caisse, recettes et dépenses",
+        "Rapports avancés"
+      ]
+    },
+    {
+      "code": "premium_plus",
+      "name": "Premium Plus",
+      "tagline": "L’expérience Myteck Docs complète",
+      "prices": {
+        "day": 550,
+        "week": 2200,
+        "month": 8000,
+        "quarter": 22500,
+        "year": 80000
+      },
+      "features": [
+        "Toutes les fonctionnalités Myteck Docs",
+        "Gestion complète des utilisateurs et des rôles",
+        "Rapports et options avancés",
+        "Accès à toutes les évolutions incluses dans l’offre"
+      ]
+    }
+  ]
+}
