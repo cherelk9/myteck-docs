@@ -22,8 +22,12 @@ export async function POST(request: Request) {
     return jsonNoStore({ error: "Choisissez une formule et une durée valides." }, 400);
   }
 
-  if (!getFapshiConfig()) {
+  const fapshiConfig = getFapshiConfig();
+  if (!fapshiConfig) {
     return jsonNoStore({ error: "Les identifiants Fapshi Sandbox ne sont pas encore configurés dans les secrets Cloudflare." }, 503);
+  }
+  if (!fapshiConfig.webhookSecret) {
+    return jsonNoStore({ error: "Le secret webhook Fapshi doit être configuré avant d’ouvrir les paiements." }, 503);
   }
 
   const planCode = body.planCode;
