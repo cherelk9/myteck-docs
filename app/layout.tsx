@@ -29,5 +29,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fr"><body><AccessGuard><BillingGuard>{children}</BillingGuard></AccessGuard><GeneratedFileToast /><PwaRegister /></body></html>;
+  return <html lang="fr"><body><BillingGuard><AccessGuard>{children}</AccessGuard></BillingGuard><GeneratedFileToast /><PwaRegister /></body></html>;
 }
