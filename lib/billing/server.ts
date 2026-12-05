@@ -36,7 +36,7 @@ export function createAdminSupabase(): SupabaseClient | null {
 
 export async function authenticateBillingRequest(request: Request): Promise<{
   user: User;
-  admin: SupabaseClient<any>;
+  admin: SupabaseClient;
 } | null> {
   const config = getSupabaseServerConfig();
   if (!config) return null;
@@ -44,13 +44,13 @@ export async function authenticateBillingRequest(request: Request): Promise<{
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (!token) return null;
 
-  const verifier = createClient<any>(config.url, config.publishableKey, {
+  const verifier = createClient(config.url, config.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
   const { data, error } = await verifier.auth.getUser(token);
   if (error || !data.user) return null;
 
-  const admin = createClient<any>(config.url, config.serviceRoleKey, {
+  const admin = createClient(config.url, config.serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
   return { user: data.user, admin };
