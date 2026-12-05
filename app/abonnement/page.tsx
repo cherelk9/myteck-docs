@@ -73,7 +73,6 @@ export default function AbonnementPage() {
             setMessage(status.ok
               ? "Paiement en attente de confirmation. Vous pourrez vérifier à nouveau dans quelques instants."
               : (result.error || "La vérification du paiement a échoué. Vous pourrez réessayer."));
-            window.history.replaceState({}, "", "/abonnement");
           }
         }
 
@@ -146,6 +145,7 @@ export default function AbonnementPage() {
       if (result.status === "SUCCESSFUL") {
         setMessage("Paiement confirmé. Votre abonnement est activé.");
         setPendingPaymentId(null);
+        window.history.replaceState({}, "", "/abonnement");
         await refresh();
       } else {
         setMessage("Le fournisseur n’a pas encore confirmé le paiement. Réessayez dans quelques instants.");
