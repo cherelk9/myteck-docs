@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
   openGraph: { title: "Myteck Docs — Vos documents, intelligemment", description: "Créez et organisez vos documents avec Myteck Docs.", type: "website", locale: "fr_FR", siteName: "Myteck Docs" },
   applicationName: "Myteck Docs",
+  icons: { icon: "/icon.svg?v=20261207", shortcut: "/icon.svg?v=20261207", apple: "/icon.svg?v=20261207" },
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Myteck Docs" }
 };
 
