@@ -1,12 +1,12 @@
 const CACHE_PREFIX = "myteck-docs-";
-const CACHE_VERSION = "v4";
+const CACHE_VERSION = "v5";
 const STATIC_CACHE = CACHE_PREFIX + CACHE_VERSION + "-static";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(STATIC_CACHE);
-    await cache.addAll([OFFLINE_URL, "/manifest.webmanifest"]);
+    await cache.addAll([OFFLINE_URL, "/manifest.webmanifest", "/icon.svg?v=20261207"]);
     await self.skipWaiting();
   })());
 });
