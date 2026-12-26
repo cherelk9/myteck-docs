@@ -10,6 +10,13 @@ type Props = {
   faqs: { question: string; answer: string }[];
 };
 
+const relatedServices = [
+  { href: "/services/traduction", label: "Traduction de textes et PDF" },
+  { href: "/services/cv", label: "Création de CV professionnel" },
+  { href: "/services/retouche-image", label: "Retouche d’image" },
+  { href: "/services/documents-et-tableurs", label: "Documents et tableurs" }
+];
+
 export default function ServiceLanding({ eyebrow, title, description, intro, benefits, steps, faqs }: Props) {
   return (
     <main className="service-page">
@@ -37,6 +44,10 @@ export default function ServiceLanding({ eyebrow, title, description, intro, ben
       <section className="service-section service-faq">
         <h2>Questions fréquentes</h2>
         {faqs.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}
+      </section>
+      <section className="service-section" aria-labelledby="related-services">
+        <h2 id="related-services">Découvrez aussi nos autres outils</h2>
+        <ul className="service-benefits">{relatedServices.map((item) => <li key={item.href}><span aria-hidden="true">↗</span><Link href={item.href}>{item.label}</Link></li>)}</ul>
       </section>
       <section className="service-bottom">
         <h2>Prêt à commencer avec Myteck Docs ?</h2>
