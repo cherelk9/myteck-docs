@@ -4,9 +4,9 @@ import "../services.css";
 
 export const metadata: Metadata = {
   title: "Créer un CV professionnel en ligne | Myteck Docs",
-  description: "Créez un CV professionnel avec Myteck Docs : coordonnées, profil, compétences, expériences et formation. Importez un CV PDF pour extraire les informations reconnues.",
+  description: "Créez un CV avec vos compétences, expériences et formations. Importez un PDF et préparez une version imprimable.",
   alternates: { canonical: "/services/cv" },
-  openGraph: { title: "Créateur de CV en ligne | Myteck Docs", description: "Préparez, prévisualisez et imprimez un CV structuré avec Myteck Docs.", url: "/services/cv", type: "website" }
+  openGraph: { title: "Créateur de CV en ligne | Myteck Docs", description: "Préparez, prévisualisez et imprimez un CV structuré avec Myteck Docs.", url: "/services/cv", type: "website", images: [{ url: "/icon.svg", width: 512, height: 512, alt: "Logo Myteck Docs" }] }
 };
 
 export default function CvPage() {

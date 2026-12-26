@@ -4,8 +4,8 @@ const siteUrl =
   process.env.NEXT_PUBLIC_APP_URL ||
   "https://myteck-docs.cherel-ongouda.workers.dev";
 
-// Seules les pages de présentation publiques sont proposées à l’indexation.
-// Aucun document utilisateur, espace vendeur ou écran d’authentification.
+// Seules les pages de présentation publiques sont proposées à l'indexation.
+// Aucun document utilisateur, espace vendeur ou écran d'authentification.
 const publicPages = [
   { path: "/services", priority: 1 },
   { path: "/services/traduction", priority: 0.9 },
