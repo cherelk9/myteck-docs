@@ -3,10 +3,10 @@ import ServiceLanding from "../ServiceLanding";
 import "../services.css";
 
 export const metadata: Metadata = {
-  title: "Traduction de textes et PDF en ligne | Myteck Docs",
-  description: "Traduisez vos textes et PDF entre le français, l’anglais, l’espagnol, l’allemand, le portugais et le chinois avec le studio Myteck Docs.",
+  title: "Traduction de textes et PDF | Myteck Docs",
+  description: "Traduisez vos textes et PDF en français, anglais, espagnol, allemand, portugais ou chinois avec Myteck Docs.",
   alternates: { canonical: "/services/traduction" },
-  openGraph: { title: "Traduction de textes et PDF | Myteck Docs", description: "Un outil en ligne pour traduire des textes et extraire le texte de PDF.", url: "/services/traduction", type: "website" }
+  openGraph: { title: "Traduction de textes et PDF | Myteck Docs", description: "Traduisez des textes et extrayez le contenu de PDF avec Myteck Docs.", url: "/services/traduction", type: "website", images: [{ url: "/icon.svg", width: 512, height: 512, alt: "Logo Myteck Docs" }] }
 };
 
 export default function TranslationPage() {
