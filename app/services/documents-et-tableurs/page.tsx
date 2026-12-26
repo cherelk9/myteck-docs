@@ -3,10 +3,10 @@ import ServiceLanding from "../ServiceLanding";
 import "../services.css";
 
 export const metadata: Metadata = {
-  title: "Créer des documents et tableurs en ligne | Myteck Docs",
-  description: "Créez et enregistrez vos documents personnels et tableurs avec Myteck Docs. Utilisez des formules simples et exportez vos feuilles de calcul en CSV.",
+  title: "Créer des documents et tableurs | Myteck Docs",
+  description: "Créez vos documents et tableurs en ligne, utilisez des formules simples et exportez vos feuilles de calcul en CSV.",
   alternates: { canonical: "/services/documents-et-tableurs" },
-  openGraph: { title: "Documents et tableurs en ligne | Myteck Docs", description: "Un espace pour créer, modifier et organiser vos documents et feuilles de calcul.", url: "/services/documents-et-tableurs", type: "website" }
+  openGraph: { title: "Documents et tableurs en ligne | Myteck Docs", description: "Créez, modifiez et organisez vos documents et feuilles de calcul.", url: "/services/documents-et-tableurs", type: "website", images: [{ url: "/icon.svg", width: 512, height: 512, alt: "Logo Myteck Docs" }] }
 };
 
 export default function DocumentsPage() {
