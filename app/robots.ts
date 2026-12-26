@@ -9,14 +9,20 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/services/"],
+        allow: ["/", "/services", "/services/"],
         disallow: [
+          "/documents",
           "/documents/",
+          "/gestion",
           "/gestion/",
           "/ventes",
+          "/telechargements",
           "/telechargements/",
+          "/auth",
           "/auth/",
+          "/api",
           "/api/",
+          "/studio",
           "/studio/"
         ]
       }
