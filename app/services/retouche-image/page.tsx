@@ -3,10 +3,10 @@ import ServiceLanding from "../ServiceLanding";
 import "../services.css";
 
 export const metadata: Metadata = {
-  title: "Retouche d’image en ligne : luminosité et contraste | Myteck Docs",
-  description: "Retouchez une image en ligne avec Myteck Docs : ajustez la luminosité, le contraste et la saturation, puis exportez le résultat en PNG.",
+  title: "Retouche d’image en ligne | Myteck Docs",
+  description: "Retouchez vos images en ligne : réglez luminosité, contraste et saturation, puis exportez le résultat en PNG.",
   alternates: { canonical: "/services/retouche-image" },
-  openGraph: { title: "Retouche d’image en ligne | Myteck Docs", description: "Ajustez vos images directement dans votre navigateur avec Myteck Docs.", url: "/services/retouche-image", type: "website" }
+  openGraph: { title: "Retouche d’image en ligne | Myteck Docs", description: "Ajustez vos images dans votre navigateur avec Myteck Docs.", url: "/services/retouche-image", type: "website", images: [{ url: "/icon.svg", width: 512, height: 512, alt: "Logo Myteck Docs" }] }
 };
 
 export default function ImageEditingPage() {
